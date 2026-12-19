@@ -37,7 +37,19 @@ function initFooterYear() {
   if (el) el.textContent = new Date().getFullYear();
 }
 
+function initHeroPause() {
+  const hero = document.getElementById("hero");
+  const btn = document.getElementById("hero-pause");
+  if (!hero || !btn) return;
+  btn.addEventListener("click", () => {
+    const paused = hero.classList.toggle("is-paused");
+    btn.setAttribute("aria-pressed", String(paused));
+    btn.setAttribute("aria-label", paused ? "Animation abspielen" : "Animation pausieren");
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initMobileNav();
   initFooterYear();
+  initHeroPause();
 });
