@@ -1,6 +1,6 @@
 # Anleitung: KI-Vorschau einrichten (Cloudflare Worker + Google Gemini)
 
-Die Website kann aus einem hochgeladenen Foto oder aus den eingegebenen Texten per KI eine Vorschau des Produktergebnisses erzeugen. Der Code dafür ist bereits im Repository (`assets/js/ai-preview.js`, `product.html`, `cf-worker/`). Der Bilddienst dahinter ist **Google Gemini** (Modell `gemini-2.5-flash-image`). Der kostenlose Zugang zu diesem Modell hat ein Kontingent von 0 Anfragen — es funktioniert also nur mit **aktiviertem Billing** im Google-Cloud-Projekt (Kosten liegen im Cent-Bereich pro erzeugtem Bild).
+Die Website kann aus einem hochgeladenen Foto oder aus den eingegebenen Texten per KI eine Vorschau des Produktergebnisses erzeugen. Der Code dafür ist bereits im Repository (`assets/js/ai-preview.js`, `product.html`, `cf-worker/`). Der Bilddienst dahinter ist **Google Gemini** (Modell `gemini-nano-banana-3`, ca. 0,034 $ pro Vorschaubild). Für Gemini-Bildmodelle gibt es keinen kostenlosen Zugang — es funktioniert also nur mit **aktiviertem Billing** im Google-Cloud-Projekt (Kosten liegen im Cent-Bereich pro erzeugtem Bild).
 
 Du musst **zwei Dinge einmalig einrichten**: den Worker selbst und einen Gemini-API-Key als Secret.
 
@@ -60,3 +60,14 @@ Leer lassen ist ok — dann verwendet die Website einen generischen Standard-Pro
 ## Wie das Sitzungslimit funktioniert
 
 Jede:r Besucher:in kann pro Browser-Sitzung maximal **5 KI-Vorschauen** erzeugen (auch über "Nochmals anpassen" gezählt). Bei Bedarf kann das Limit später in `assets/js/ai-preview.js` (Konstante `AI_SESSION_LIMIT`) angepasst werden.
+
+## Prüfdialog vor der KI-Vorschau
+
+Bevor die KI startet, öffnet sich ein Pop-up „Stimmt alles?“. Es zeigt das gewählte Motiv, den eingegebenen Text und das hochgeladene Bild. Erst wenn alle Fragen abgehakt sind, wird die Vorschau erzeugt.
+
+Die Fragen pflegst du in `assets/data/produkte.csv` in der Spalte **„KI Prüffragen“**:
+
+- Mehrere Fragen trennst du mit `|`.
+- Gilt eine Frage nur für bestimmte Galerie-Fotos, schreibst du die Bildnummer(n) davor: `3: Vereinslogo hochgeladen?` oder `4,5,6: Name eingetragen?`
+- `Upload nötig` sperrt den Start, bis ein eigenes Bild hochgeladen ist. Mit Nummer davor gilt das nur für dieses Motiv, z. B. `3: Upload nötig`.
+- Bleibt die Spalte leer, erscheinen drei Standardfragen (Produkt/Motiv, Text, Bild).

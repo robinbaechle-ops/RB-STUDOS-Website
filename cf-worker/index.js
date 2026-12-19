@@ -10,7 +10,7 @@
 const ALLOWED_ORIGIN = "https://studio-rb.net";
 const NOTIFY_EMAIL = "robinbaechle@googlemail.com";
 
-const GEMINI_MODEL = "gemini-2.5-flash-image";
+const GEMINI_MODEL = "gemini-nano-banana-3";
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const MAX_PROMPT_LENGTH = 2000;
 const MAX_IMAGES = 3;
