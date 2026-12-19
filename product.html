@@ -100,6 +100,38 @@
           </div>
         </section>
 
+        <dialog class="ai-check" id="ai-check" aria-labelledby="ai-check-title">
+          <form method="dialog" class="ai-check-inner">
+            <div class="ai-check-head">
+              <img id="ai-check-img" alt="" hidden>
+              <div>
+                <p class="ai-check-kicker">Kurz prüfen, dann erst die KI starten</p>
+                <h2 id="ai-check-title">Stimmt alles?</h2>
+                <p class="ai-check-sub" id="ai-check-sub"></p>
+              </div>
+            </div>
+
+            <div class="ai-check-summary">
+              <div><span>Dein Text</span><strong id="ai-check-text"></strong></div>
+              <div><span>Hochgeladenes Bild</span><strong id="ai-check-upload"></strong></div>
+            </div>
+
+            <p class="ai-check-warn" id="ai-check-warn" role="alert" hidden></p>
+
+            <fieldset class="ai-check-list">
+              <legend class="visually-hidden">Bitte bestätigen</legend>
+              <div id="ai-check-questions"></div>
+            </fieldset>
+
+            <p class="ai-check-note" id="ai-check-note"></p>
+
+            <div class="ai-check-actions">
+              <button class="btn" type="submit" value="cancel">Zurück und anpassen</button>
+              <button class="btn primary" type="submit" value="ok" id="ai-check-go" disabled>Bitte alles abhaken</button>
+            </div>
+          </form>
+        </dialog>
+
         <div class="actions">
           <button class="btn primary" id="order-btn" type="button">Jetzt bestellen</button>
         </div>

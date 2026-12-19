@@ -4,7 +4,7 @@
  * Einfache Produkte: über assets/data/produkte.csv (in Excel pflegbar).
  * Spalten: Artikelname, Artikelbeschreibung, Art (Laser/3D),
  * VK gerundet, VK 2 Stk, VK 5 Stk, VK 10 Stk, VK 25 Stk, Bildname, Bestand,
- * KI Prompt, KI Generierung, Zusatzprodukte.
+ * KI Prompt, KI Generierung, Zusatzprodukte, KI Prüffragen.
  * Die VK-Spalten sind Stückpreise je Mengenstaffel — leer bleiben ist ok,
  * dann greift die nächstniedrigere Stufe. "Bestand" ist optional (z.B. bei
  * 3D-Druck-Zeilen leer lassen, wenn kein Lager geführt wird).
@@ -17,6 +17,12 @@
  * "KI Generierung": "Nein" eintragen für reine Kaufprodukte ohne
  * Personalisierung — dann gibt es weder Textfeld noch KI-Vorschau. Leer
  * oder "Ja" = normales personalisierbares Produkt (Standard).
+ * "KI Prüffragen": Fragen, die vor dem Start der KI-Vorschau in einem
+ * Pop-up abgehakt werden müssen, getrennt mit "|". Eine Frage, die nur für
+ * bestimmte Galerie-Motive gilt, bekommt die Bildnummer(n) davor, z. B.
+ * "3: Logo hochgeladen?" oder "4,5,6: Name eingetragen?". Der Eintrag
+ * "Upload nötig" (optional mit Nummer davor, z. B. "3: Upload nötig") sperrt
+ * den Start, bis ein eigenes Bild hochgeladen ist. Leer = Standardfragen.
  * "Zusatzprodukte": kommagetrennte Liste mit Artikelnamen (oder Links) von
  * passenden Produkten, die auf der Produktseite als "Passt dazu" angezeigt
  * werden.
@@ -139,6 +145,7 @@ async function buildSimpleProduct(row) {
     category: normalizeCategory(row["Art"]),
     aiPrompt: (row["KI Prompt"] || "").trim() || null,
     aiEnabled,
+    checkQuestionsRaw: (row["KI Prüffragen"] || "").trim(),
     relatedRaw: parseRelated(row["Zusatzprodukte"]),
     folder,
     image: cover,

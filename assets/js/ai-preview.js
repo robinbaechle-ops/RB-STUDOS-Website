@@ -76,6 +76,106 @@ function buildAiPrompt(product, values, hasReference, hasUpload) {
   return parts.join(" ");
 }
 
+// ---------- Prüfdialog vor der KI-Vorschau ----------
+// Fragen kommen aus der CSV-Spalte "KI Prüffragen" (siehe products.js).
+
+const DEFAULT_CHECK_QUESTIONS = [
+  "Richtiges Produkt und Motiv gewählt?",
+  "Text genau so eingegeben, wie er graviert werden soll, mit Groß- und Kleinschreibung?",
+  "Falls ein eigenes Logo oder Foto drauf soll: Bild hochgeladen?"
+];
+
+// Nummer des gewählten Galerie-Fotos aus dem Dateinamen ("…/3.jpg" -> 3).
+function motifNumberFromUrl(url) {
+  const m = /\/(\d+)\.[a-z]+$/i.exec(url || "");
+  return m ? parseInt(m[1], 10) : null;
+}
+
+function parseCheckQuestions(raw, motif) {
+  const result = { questions: [], uploadRequired: false };
+  if (!raw) {
+    result.questions = DEFAULT_CHECK_QUESTIONS.slice();
+    return result;
+  }
+  raw.split("|").map((s) => s.trim()).filter(Boolean).forEach((entry) => {
+    let text = entry;
+    const m = /^(\d+(?:\s*,\s*\d+)*)\s*:\s*(.+)$/.exec(entry);
+    if (m) {
+      const nums = m[1].split(",").map((n) => parseInt(n, 10));
+      if (motif === null || !nums.includes(motif)) return;
+      text = m[2].trim();
+    }
+    if (/^upload nötig$/i.test(text)) {
+      result.uploadRequired = true;
+    } else {
+      result.questions.push(text);
+    }
+  });
+  if (!result.questions.length) result.questions = DEFAULT_CHECK_QUESTIONS.slice();
+  return result;
+}
+
+// Öffnet das Pop-up und liefert true, wenn die KI gestartet werden soll.
+function openAiCheckDialog(product, info) {
+  const dialog = document.getElementById("ai-check");
+  if (!dialog || typeof dialog.showModal !== "function") return Promise.resolve(true);
+
+  const img = document.getElementById("ai-check-img");
+  const sub = document.getElementById("ai-check-sub");
+  const textEl = document.getElementById("ai-check-text");
+  const uploadEl = document.getElementById("ai-check-upload");
+  const warn = document.getElementById("ai-check-warn");
+  const list = document.getElementById("ai-check-questions");
+  const note = document.getElementById("ai-check-note");
+  const go = document.getElementById("ai-check-go");
+
+  const { questions, uploadRequired } = parseCheckQuestions(product.checkQuestionsRaw, info.motif);
+  const missingUpload = uploadRequired && !info.uploadName;
+
+  img.hidden = !info.referenceUrl;
+  if (info.referenceUrl) img.src = info.referenceUrl;
+  sub.textContent = product.name + (info.motif && info.galleryCount > 1 ? ` · Motiv ${info.motif}` : "");
+  textEl.textContent = info.texts.length ? info.texts.join(", ") : "Kein Text eingegeben";
+  uploadEl.textContent = info.uploadName || "Kein Bild hochgeladen";
+  warn.hidden = !missingUpload;
+  warn.textContent = missingUpload
+    ? "Für dieses Motiv fehlt noch dein Bild (z. B. Logo oder Wappen). Bitte lade es zuerst hoch, sonst kann die KI nur raten."
+    : "";
+
+  list.innerHTML = "";
+  const boxes = questions.map((q, i) => {
+    const label = document.createElement("label");
+    label.className = "ai-check-item";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.id = `ai-check-q${i}`;
+    const span = document.createElement("span");
+    span.textContent = q;
+    label.append(box, span);
+    list.appendChild(label);
+    return box;
+  });
+
+  const left = AI_SESSION_LIMIT - aiGenerationsUsed();
+  note.textContent = `Noch ${left} von ${AI_SESSION_LIMIT} Vorschauen in dieser Sitzung.`;
+
+  function update() {
+    const allChecked = boxes.every((b) => b.checked);
+    go.disabled = missingUpload || !allChecked;
+    go.textContent = missingUpload ? "Erst Bild hochladen" : (allChecked ? "Ja, Vorschau erzeugen" : "Bitte alles abhaken");
+  }
+  boxes.forEach((b) => b.addEventListener("change", update));
+  update();
+
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+    dialog.returnValue = "";
+    dialog.showModal();
+    // Klick auf den abgedunkelten Hintergrund schließt wie "Zurück".
+    dialog.onclick = (e) => { if (e.target === dialog) dialog.close("cancel"); };
+  });
+}
+
 async function callAiWorker(payload) {
   const res = await fetch(AI_WORKER_URL, {
     method: "POST",
@@ -160,10 +260,6 @@ function initAiPreview(product) {
   generateBtn.addEventListener("click", async () => {
     const file = photoInput.files[0];
     const referenceUrl = getReferenceImageUrl();
-    const [referenceImage, uploaded] = await Promise.all([
-      referenceUrl ? urlToBase64(referenceUrl) : Promise.resolve(null),
-      file ? fileToBase64(file) : Promise.resolve(null)
-    ]);
 
     const values = {};
     product.fields.forEach((field) => {
@@ -172,6 +268,24 @@ function initAiPreview(product) {
         if (el) values[field.id] = el.value.trim();
       }
     });
+
+    // Erst kurz prüfen lassen, dann die KI starten (spart Fehlversuche).
+    if (aiGenerationsUsed() < AI_SESSION_LIMIT) {
+      const thumbs = document.querySelectorAll("#gallery-thumbs .gallery-thumb");
+      const confirmed = await openAiCheckDialog(product, {
+        referenceUrl,
+        motif: motifNumberFromUrl(referenceUrl),
+        galleryCount: thumbs.length,
+        texts: Object.values(values).filter(Boolean),
+        uploadName: file ? file.name : ""
+      });
+      if (!confirmed) return;
+    }
+
+    const [referenceImage, uploaded] = await Promise.all([
+      referenceUrl ? urlToBase64(referenceUrl) : Promise.resolve(null),
+      file ? fileToBase64(file) : Promise.resolve(null)
+    ]);
 
     const prompt = buildAiPrompt(product, values, !!referenceImage, !!uploaded);
     generate(prompt, [referenceImage, uploaded]);
