@@ -12,9 +12,12 @@ async function renderCatalog() {
   }
 
   list.forEach((product) => {
-    const priceLabel = product.tiers.length > 1
-      ? `ab ${product.price.toFixed(2).replace(".", ",")} €`
-      : `${product.price.toFixed(2).replace(".", ",")} €`;
+    // "ab" nur, wenn es wirklich günstiger geht – und dann immer mit dem
+    // niedrigsten möglichen Stückpreis (z. B. Staffelpreis ab 25 Stück).
+    const fmt = (n) => `${n.toFixed(2).replace(".", ",")} €`;
+    const priceLabel = product.minPrice < product.price
+      ? `ab ${fmt(product.minPrice)}`
+      : fmt(product.price);
 
     let stockLabel = "";
     if (product.stock !== null) {
