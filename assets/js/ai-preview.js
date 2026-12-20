@@ -188,6 +188,88 @@ function openAiCheckDialog(product, info) {
   });
 }
 
+// ---------- Fortschrittsbalken während der Generierung ----------
+// Die KI meldet keinen echten Fortschritt. Der Balken läuft deshalb über die
+// geschätzte Dauer; die Schätzung lernt aus den letzten Läufen in diesem
+// Browser (localStorage) und startet mit AI_DEFAULT_SECONDS.
+const AI_DEFAULT_SECONDS = 25;
+const AI_DURATION_KEY = "rbstudio-ai-durations";
+
+function aiEstimatedSeconds() {
+  try {
+    const list = JSON.parse(localStorage.getItem(AI_DURATION_KEY) || "[]");
+    if (list.length) return Math.min(90, Math.max(8, list.reduce((a, b) => a + b, 0) / list.length));
+  } catch (e) { /* localStorage nicht verfügbar */ }
+  return AI_DEFAULT_SECONDS;
+}
+
+function aiRememberDuration(seconds) {
+  try {
+    const list = JSON.parse(localStorage.getItem(AI_DURATION_KEY) || "[]");
+    list.push(Math.round(seconds));
+    localStorage.setItem(AI_DURATION_KEY, JSON.stringify(list.slice(-5)));
+  } catch (e) { /* egal */ }
+}
+
+function startAiProgress(referenceUrl) {
+  const box = document.getElementById("ai-progress");
+  if (!box) return { done() {}, fail() {} };
+  const img = document.getElementById("ai-progress-img");
+  const bar = document.getElementById("ai-progress-bar");
+  const fill = document.getElementById("ai-progress-fill");
+  const time = document.getElementById("ai-progress-time");
+  const panel = document.getElementById("preview-panel");
+
+  const estimate = aiEstimatedSeconds();
+  const started = performance.now();
+
+  img.hidden = !referenceUrl;
+  if (referenceUrl) img.src = referenceUrl;
+  document.getElementById("ai-result-img").hidden = true;
+  document.getElementById("preview-caption").hidden = true;
+  box.hidden = false;
+  panel.hidden = false;
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rect = panel.getBoundingClientRect();
+  if (rect.top < 0 || rect.bottom > window.innerHeight) {
+    panel.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  }
+
+  function render(pct, label) {
+    fill.style.width = pct + "%";
+    bar.setAttribute("aria-valuenow", String(Math.round(pct)));
+    if (label !== undefined) time.textContent = label;
+  }
+
+  let lastLabel = "";
+  function tick() {
+    const t = (performance.now() - started) / 1000;
+    // bis zur geschätzten Dauer linear auf 90 %, danach langsam Richtung 98 %
+    const pct = t < estimate ? (t / estimate) * 90 : 98 - 8 * Math.exp(-(t - estimate) / 10);
+    const left = Math.ceil(estimate - t);
+    const label = left > 1 ? `Noch etwa ${left} Sekunden` : "Gleich fertig …";
+    render(pct, label !== lastLabel ? label : undefined);
+    lastLabel = label;
+  }
+  render(0, `Dauert etwa ${Math.round(estimate)} Sekunden`);
+  lastLabel = time.textContent;
+  const timer = setInterval(tick, 250);
+
+  return {
+    done() {
+      clearInterval(timer);
+      aiRememberDuration((performance.now() - started) / 1000);
+      render(100, "Fertig");
+      box.hidden = true;
+    },
+    fail() {
+      clearInterval(timer);
+      box.hidden = true;
+    }
+  };
+}
+
 async function callAiWorker(payload) {
   const res = await fetch(AI_WORKER_URL, {
     method: "POST",
@@ -240,19 +322,21 @@ function initAiPreview(product) {
     refineSubmit.disabled = busy;
   }
 
-  async function generate(prompt, images) {
+  async function generate(prompt, images, referenceUrl) {
     if (aiGenerationsUsed() >= AI_SESSION_LIMIT) {
       setStatus(`Du hast das Limit von ${AI_SESSION_LIMIT} KI-Vorschauen für diese Sitzung erreicht. Lade die Seite neu oder bestelle direkt mit deinen Angaben.`, true);
       return;
     }
 
     setBusy(true);
-    setStatus("KI-Vorschau wird erzeugt … das kann einen Moment dauern.");
+    setStatus("");
     resultBox.hidden = true;
     refineBox.hidden = true;
+    const progress = startAiProgress(referenceUrl);
 
     try {
       const data = await callAiWorker({ prompt, images: images.filter(Boolean) });
+      progress.done();
       aiRegisterGeneration();
       lastImage = { base64: data.imageBase64, mimeType: data.mimeType || "image/png" };
       resultImg.src = `data:${lastImage.mimeType};base64,${lastImage.base64}`;
@@ -263,6 +347,11 @@ function initAiPreview(product) {
       setStatus("");
     } catch (err) {
       console.error(err);
+      progress.fail();
+      if (lastImage) {
+        resultImg.hidden = false;
+        document.getElementById("preview-caption").hidden = false;
+      }
       setStatus("Die KI-Vorschau konnte gerade nicht erzeugt werden. Bitte versuch es später erneut oder bestelle direkt mit deinen Angaben.", true);
     } finally {
       setBusy(false);
@@ -300,7 +389,7 @@ function initAiPreview(product) {
     ]);
 
     const prompt = buildAiPrompt(product, values, !!referenceImage, !!uploaded);
-    generate(prompt, [referenceImage, uploaded]);
+    generate(prompt, [referenceImage, uploaded], referenceUrl);
   });
 
   goodBtn.addEventListener("click", () => {
@@ -321,6 +410,6 @@ function initAiPreview(product) {
       refineText.focus();
       return;
     }
-    generate(`Bearbeite das vorherige Bild wie folgt: ${instruction} ${colorLimitInstruction(product)}`.trim(), [lastImage]);
+    generate(`Bearbeite das vorherige Bild wie folgt: ${instruction} ${colorLimitInstruction(product)}`.trim(), [lastImage], lastImage ? `data:${lastImage.mimeType};base64,${lastImage.base64}` : null);
   });
 }

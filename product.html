@@ -52,6 +52,18 @@
 
         <section class="preview-panel" id="preview-panel" hidden>
           <canvas id="preview-canvas" hidden></canvas>
+          <div class="ai-progress" id="ai-progress" hidden>
+            <div class="ai-progress-frame">
+              <img id="ai-progress-img" alt="" hidden>
+              <div class="ai-progress-box">
+                <p class="ai-progress-title">KI erstellt deine Vorschau …</p>
+                <div class="ai-progress-track" role="progressbar" aria-label="Fortschritt der KI-Vorschau" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ai-progress-bar">
+                  <div class="ai-progress-fill" id="ai-progress-fill"></div>
+                </div>
+                <p class="ai-progress-time" id="ai-progress-time" aria-live="polite"></p>
+              </div>
+            </div>
+          </div>
           <img id="ai-result-img" alt="KI-generierte Vorschau" hidden>
           <p class="preview-caption" id="preview-caption" hidden>KI-generierte Vorschau deines Motivs. Für die endgültige Datei wird daraus automatisch die Gravurdatei erzeugt.</p>
         </section>
