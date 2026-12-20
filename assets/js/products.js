@@ -140,6 +140,7 @@ async function buildSimpleProduct(row) {
     name,
     tiers,
     price: tiers[0].price,
+    minPrice: Math.min(...tiers.map((t) => t.price)),
     stock: parseStock(row["Bestand"]),
     desc: row["Artikelbeschreibung"] || "",
     category: normalizeCategory(row["Art"]),
@@ -173,6 +174,8 @@ async function loadProducts() {
   Object.values(products).forEach((product) => {
     product.thumb = product.image || placeholderThumb(product.name);
     if (!product.tiers) product.tiers = [{ qty: 1, price: product.price }];
+    // Niedrigster möglicher Stückpreis über alle Staffeln/Varianten, für "ab …" im Katalog.
+    product.minPrice = Math.min(...product.tiers.map((t) => t.price));
     if (product.stock === undefined) product.stock = null;
     if (product.aiEnabled === undefined) product.aiEnabled = true;
     product.related = (product.relatedRaw || []).map((entry) => resolveRelatedLink(entry, products));
