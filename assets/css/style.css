@@ -284,7 +284,6 @@ main.home {
 .hero-pause:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hero-pause .i-play, .hero.is-paused .hero-pause .i-pause { display: none; }
 .hero.is-paused .hero-pause .i-play { display: block; }
-.hero-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: .88rem; color: #cfc9bc; }
 
 .hero .clip { opacity: 0; animation: hero-fade 16s linear infinite; }
 .hero .c1 { opacity: 1; }
