@@ -35,12 +35,16 @@
       <a href="3d-druck.html">3D Druck</a>
       <a href="impressum.html">Impressum</a>
     </nav>
+    <a class="cart-link" href="checkout.html" aria-label="Warenkorb">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.6 10.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8z"/><path d="M8 9l4-6 4 6"/><path d="M9.5 13v4M14.5 13v4"/></svg>
+      <span class="cart-badge" hidden>0</span>
+    </a>
   </header>
 
   <main class="page checkout">
     <h1>Kasse</h1>
 
-    <p id="empty-state" hidden>Keine Bestellung gefunden. <a href="laser.html">Zurück zum Katalog</a></p>
+    <p id="empty-state" hidden>Dein Warenkorb ist leer. <a href="laser.html">Zum Laser-Katalog</a> · <a href="3d-druck.html">3D-Druck</a></p>
 
     <div class="co-grid" id="order-summary" hidden>
       <form class="co-form" id="checkout-form" novalidate>
@@ -100,8 +104,8 @@
 
       <aside class="co-card co-summary">
         <h2>Deine Bestellung</h2>
-        <p id="order-product"></p>
-        <ul id="order-values"></ul>
+        <ul class="cart-items" id="cart-items"></ul>
+        <p class="co-small"><a href="laser.html">Weitere Artikel hinzufügen</a></p>
         <dl class="co-lines">
           <div><dt>Zwischensumme</dt><dd id="sum-sub"></dd></div>
           <div><dt>Versand DHL</dt><dd id="sum-ship"></dd></div>
@@ -129,6 +133,7 @@
   <script src="assets/js/images.js"></script>
   <script src="assets/js/products.js"></script>
   <script src="assets/js/checkout.js"></script>
+  <script src="assets/js/cart.js"></script>
   <script src="assets/js/nav.js"></script>
 </body>
 </html>

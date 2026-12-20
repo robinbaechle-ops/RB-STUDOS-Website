@@ -3,14 +3,21 @@ const FREE_SHIPPING_FROM = 50;
 const ORDER_EMAIL = "bestellung@studio-rb.net";
 const euro = (n) => `${n.toFixed(2).replace(".", ",")} €`;
 
-function renderOrderValues(product, order) {
-  const list = document.getElementById("order-values");
+// Stückpreis immer neu aus der Staffel berechnen: Menge kann sich durch
+// mehrfaches Hinzufügen desselben Artikels erhöht haben.
+function linePrice(product, item) {
+  const qty = item.qty || 1;
+  const unit = product.tiers && product.tiers.length ? priceForQty(product, qty) : (item.unitPrice ?? product.price);
+  return { qty, unit, total: unit * qty };
+}
+
+function renderValues(product, item, list) {
   product.fields.forEach((field) => {
     const li = document.createElement("li");
     const strong = document.createElement("strong");
     strong.textContent = `${field.label}: `;
     li.appendChild(strong);
-    const value = order.values[field.id];
+    const value = item.values[field.id];
     if (field.type === "image") {
       if (value) {
         const img = document.createElement("img");
@@ -29,13 +36,16 @@ function renderOrderValues(product, order) {
   });
 }
 
-function orderText(product, order, qty, totals, f) {
-  const lines = [
-    `Produkt: ${product.name}`,
-    `Menge: ${qty}`,
-    ...product.fields.filter((fl) => fl.type !== "image").map((fl) => `${fl.label}: ${order.values[fl.id] || "(leer)"}`),
-    product.fields.some((fl) => fl.type === "image" && order.values[fl.id]) ? "Foto: bitte als Anhang mitschicken" : null,
-    "",
+function orderText(lines, totals, f) {
+  const out = [];
+  lines.forEach(({ product, item, price }, i) => {
+    out.push(`Artikel ${i + 1}: ${product.name}`);
+    out.push(`Menge: ${price.qty} × ${euro(price.unit)} = ${euro(price.total)}`);
+    product.fields.filter((fl) => fl.type !== "image").forEach((fl) => out.push(`${fl.label}: ${item.values[fl.id] || "(leer)"}`));
+    if (product.fields.some((fl) => fl.type === "image" && item.values[fl.id])) out.push("Foto: bitte als Anhang mitschicken");
+    out.push("");
+  });
+  out.push(
     `Zwischensumme: ${euro(totals.sub)}`,
     `Versand: ${euro(totals.ship)}`,
     `Gesamt: ${euro(totals.total)}`,
@@ -50,37 +60,69 @@ function orderText(product, order, qty, totals, f) {
     f.email.value,
     f.phone.value,
     "",
-    `Newsletter: ${f.newsletter.checked ? "ja" : "nein"}`,
-  ];
-  return lines.filter((l) => l !== null && l !== "" || l === "").join("\n");
+    `Newsletter: ${f.newsletter.checked ? "ja" : "nein"}`
+  );
+  return out.join("\n");
 }
 
-async function initCheckout() {
-  const raw = sessionStorage.getItem("rbstudio-order");
-  const order = raw ? JSON.parse(raw) : null;
-  const products = await loadProducts();
-  const product = order ? products[order.productId] : null;
+let checkoutLines = [];
+let checkoutTotals = null;
 
-  if (!order || !product) {
-    document.getElementById("empty-state").hidden = false;
-    return;
-  }
+function renderCart(products) {
+  checkoutLines = getCart()
+    .map((item) => ({ item, product: products[item.productId] }))
+    .filter((l) => l.product)
+    .map((l) => ({ ...l, price: linePrice(l.product, l.item) }));
 
-  const qty = order.qty || 1;
-  const unitPrice = order.unitPrice !== undefined ? order.unitPrice : product.price;
-  const sub = order.totalPrice !== undefined ? order.totalPrice : unitPrice * qty;
+  const empty = checkoutLines.length === 0;
+  document.getElementById("empty-state").hidden = !empty;
+  document.getElementById("order-summary").hidden = empty;
+  if (empty) return;
+
+  const list = document.getElementById("cart-items");
+  list.innerHTML = "";
+  checkoutLines.forEach(({ product, item, price }) => {
+    const li = document.createElement("li");
+    li.className = "cart-item";
+    const head = document.createElement("div");
+    head.className = "cart-item-head";
+    const name = document.createElement("span");
+    name.textContent = `${product.name} · ${price.qty} Stück`;
+    const sum = document.createElement("span");
+    sum.textContent = euro(price.total);
+    head.append(name, sum);
+    const values = document.createElement("ul");
+    values.className = "cart-item-values";
+    renderValues(product, item, values);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "cart-remove";
+    remove.textContent = "Entfernen";
+    remove.addEventListener("click", () => {
+      removeFromCart(item.key);
+      renderCart(products);
+    });
+    li.append(head, values, remove);
+    list.appendChild(li);
+  });
+
+  const sub = checkoutLines.reduce((s, l) => s + l.price.total, 0);
   const ship = sub >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
-  const totals = { sub, ship, total: sub + ship };
-
-  document.getElementById("order-summary").hidden = false;
-  document.getElementById("order-product").textContent = `${product.name} · ${qty} Stück`;
+  checkoutTotals = { sub, ship, total: sub + ship };
   document.getElementById("sum-sub").textContent = euro(sub);
   document.getElementById("sum-ship").textContent = ship ? euro(ship) : "kostenlos";
-  document.getElementById("sum-total").textContent = euro(totals.total);
+  document.getElementById("sum-total").textContent = euro(checkoutTotals.total);
   document.getElementById("free-hint").textContent = ship
     ? `Ab ${FREE_SHIPPING_FROM} € versandkostenfrei: dir fehlen noch ${euro(FREE_SHIPPING_FROM - sub)}`
     : "Versandkostenfrei";
-  renderOrderValues(product, order);
+}
+
+async function initCheckout() {
+  const products = await loadProducts();
+  renderCart(products);
+  window.addEventListener("storage", (evt) => {
+    if (evt.key === CART_KEY) renderCart(products);
+  });
 
   const form = document.getElementById("checkout-form");
   form.addEventListener("submit", (evt) => {
@@ -92,8 +134,10 @@ async function initCheckout() {
       return;
     }
     error.hidden = true;
-    const subject = `Bestellanfrage: ${product.name} (${form.lastName.value})`;
-    const body = orderText(product, order, qty, totals, form);
+    const first = checkoutLines[0].product.name;
+    const more = checkoutLines.length > 1 ? ` + ${checkoutLines.length - 1} weitere` : "";
+    const subject = `Bestellanfrage: ${first}${more} (${form.lastName.value})`;
+    const body = orderText(checkoutLines, checkoutTotals, form);
     window.location.href = `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     const status = document.getElementById("form-status");
     status.hidden = false;
