@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="assets/logo/rb-studio-favicon.svg">
-  <title>Bestellung — Studio RB</title>
+  <title>Kasse — Studio RB</title>
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
@@ -37,26 +37,83 @@
     </nav>
   </header>
 
-  <main class="page">
-    <h1>Deine Bestellung</h1>
+  <main class="page checkout">
+    <h1>Kasse</h1>
 
     <p id="empty-state" hidden>Keine Bestellung gefunden. <a href="laser.html">Zurück zum Katalog</a></p>
 
-    <div id="order-summary" hidden>
-      <p id="order-product"></p>
-      <p class="price" id="order-price"></p>
-      <ul id="order-values"></ul>
+    <div class="co-grid" id="order-summary" hidden>
+      <form class="co-form" id="checkout-form" novalidate>
+        <section class="co-card">
+          <h2>Express-Kasse</h2>
+          <p class="co-muted">Bald kannst du hier direkt mit Apple Pay oder PayPal bezahlen. Name und Lieferadresse kommen dann automatisch aus deinem Konto.</p>
+          <div class="co-row">
+            <button class="co-pay co-apple" type="button" disabled>Apple Pay</button>
+            <button class="co-pay co-paypal" type="button" disabled>PayPal</button>
+          </div>
+          <p class="co-muted co-small">Noch nicht freigeschaltet. Bis dahin: Formular unten ausfüllen, du bekommst den Zahlungslink per E-Mail.</p>
+        </section>
 
-      <div class="actions">
-        <button class="btn primary" id="submit-order-btn" type="button">Bestellung abschicken</button>
-      </div>
+        <p class="co-divider"><span>Als Gast fortfahren</span></p>
 
-      <p class="placeholder-note">Zahlungsabwicklung und automatische Auftragsverarbeitung sind noch nicht angebunden — dieser Schritt ist aktuell ein Platzhalter.</p>
-    </div>
+        <section class="co-section">
+          <h2><span class="co-num">1</span>Kontakt</h2>
+          <div class="co-row">
+            <label class="co-field">E-Mail<input name="email" type="email" autocomplete="email" required></label>
+            <label class="co-field">Telefon (optional)<input name="phone" type="tel" autocomplete="tel" placeholder="Für Rückfragen zur Gravur"></label>
+          </div>
+        </section>
 
-    <div id="order-confirmation" hidden>
-      <p>Danke für deine Bestellung! Wir melden uns mit den nächsten Schritten.</p>
-      <a class="btn" href="laser.html">Zurück zum Katalog</a>
+        <section class="co-section">
+          <h2><span class="co-num">2</span>Lieferadresse</h2>
+          <div class="co-row">
+            <label class="co-field">Vorname<input name="firstName" autocomplete="given-name" required></label>
+            <label class="co-field">Nachname<input name="lastName" autocomplete="family-name" required></label>
+          </div>
+          <label class="co-field">Firma (optional)<input name="company" autocomplete="organization"></label>
+          <div class="co-row">
+            <label class="co-field co-grow">Straße und Hausnummer<input name="street" autocomplete="address-line1" required></label>
+            <label class="co-field">Adresszusatz (optional)<input name="street2" autocomplete="address-line2"></label>
+          </div>
+          <div class="co-row">
+            <label class="co-field co-plz">PLZ<input name="zip" autocomplete="postal-code" inputmode="numeric" required></label>
+            <label class="co-field">Ort<input name="city" autocomplete="address-level2" required></label>
+            <label class="co-field">Land<select name="country" autocomplete="country-name"><option>Deutschland</option><option>Österreich</option><option>Schweiz</option></select></label>
+          </div>
+        </section>
+
+        <section class="co-section">
+          <h2><span class="co-num">3</span>Zahlungsart</h2>
+          <div class="co-row">
+            <label class="co-option"><input type="radio" name="payment" value="PayPal" checked><span><strong>PayPal</strong><br><small>Konto, Lastschrift oder Karte über PayPal</small></span></label>
+            <label class="co-option"><input type="radio" name="payment" value="Apple Pay"><span><strong>Apple Pay</strong><br><small>Mit Face ID oder Touch ID</small></span></label>
+          </div>
+        </section>
+
+        <label class="co-check"><input type="checkbox" name="newsletter">Ja, schickt mir den Studio RB Newsletter mit neuen Vorlagen und Aktionen. Abmeldung jederzeit möglich.</label>
+        <p class="co-muted co-small">Es gelten unsere <a href="agb.html">AGB</a> und die <a href="datenschutz.html">Datenschutzerklärung</a>. Personalisierte Artikel sind vom Widerrufsrecht ausgeschlossen, weil sie nach deinen Angaben gefertigt werden.</p>
+        <p class="co-error" id="form-error" hidden>Bitte fülle alle Pflichtfelder aus.</p>
+        <button class="btn primary co-submit" type="submit">Bestellanfrage senden</button>
+        <p class="co-muted co-small co-center">Dein E-Mail-Programm öffnet sich mit allen Angaben. Erst wenn du die Mail abschickst, ist die Anfrage bei uns. Den Zahlungslink bekommst du dann per E-Mail.</p>
+        <p class="co-status" id="form-status" role="status" hidden></p>
+      </form>
+
+      <aside class="co-card co-summary">
+        <h2>Deine Bestellung</h2>
+        <p id="order-product"></p>
+        <ul id="order-values"></ul>
+        <dl class="co-lines">
+          <div><dt>Zwischensumme</dt><dd id="sum-sub"></dd></div>
+          <div><dt>Versand DHL</dt><dd id="sum-ship"></dd></div>
+        </dl>
+        <div class="co-total"><span>Gesamt</span><strong id="sum-total"></strong></div>
+        <p class="co-muted co-small">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
+        <ul class="co-facts">
+          <li id="free-hint"></li>
+          <li>Fertigung in 3–5 Werktagen</li>
+          <li>Versand mit DHL inkl. Sendungsverfolgung</li>
+        </ul>
+      </aside>
     </div>
   </main>
 
