@@ -34,9 +34,9 @@
 
 function placeholderThumb(label) {
   return "data:image/svg+xml;utf8," + encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="400" height="320">
-      <rect width="400" height="320" fill="#E4DFD2"/>
-      <circle cx="200" cy="150" r="72" fill="none" stroke="#B3492A" stroke-width="1.5"/>
+    <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+      <rect width="400" height="300" fill="#E4DFD2"/>
+      <circle cx="200" cy="138" r="72" fill="none" stroke="#B3492A" stroke-width="1.5"/>
       <text x="200" y="248" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="600" font-size="12" letter-spacing="2" fill="#6E6A62">${label.toUpperCase()}</text>
     </svg>
   `);
