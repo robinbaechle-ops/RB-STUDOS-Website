@@ -257,6 +257,20 @@ function collectOrder(product) {
   };
 }
 
+// Zurück-Link und Navigation zeigen auf den Katalog, aus dem das Produkt
+// stammt (3D-Druck oder Laser).
+function setCatalogLinks(category) {
+  const catalog = category === "3D" ? "3d-druck.html" : "laser.html";
+  document.querySelector(".back-link").href = catalog;
+  document.querySelectorAll(".site-nav a, .mobile-nav a").forEach((a) => {
+    const href = a.getAttribute("href");
+    if (href === "laser.html" || href === "3d-druck.html") {
+      if (href === catalog) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+  });
+}
+
 async function initProductPage() {
   const product = await getProductFromUrl();
   const notFound = document.getElementById("not-found");
@@ -267,6 +281,8 @@ async function initProductPage() {
     layout.hidden = true;
     return;
   }
+
+  setCatalogLinks(product.category);
 
   document.title = `${product.name} individualisieren`;
   document.getElementById("product-name").textContent = product.name;
