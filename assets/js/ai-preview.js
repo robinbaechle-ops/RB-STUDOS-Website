@@ -54,6 +54,15 @@ function urlToBase64(url) {
     .catch(() => null);
 }
 
+// Der Snapmaker U1 hat 4 Druckköpfe: ein 3D-Druck-Produkt darf daher
+// höchstens so viele Filamentfarben zeigen, sonst ist es so nicht druckbar.
+const AI_MAX_COLORS_3D = 4;
+
+function colorLimitInstruction(product) {
+  if (product.category !== "3D") return "";
+  return `Wichtig für den 3D-Druck: Das Produkt besteht aus höchstens ${AI_MAX_COLORS_3D} unterschiedlichen, einfarbigen Filamentfarben (Weiß, Grau und Schwarz zählen mit). Jede Fläche hat genau eine dieser Farben, ohne Farbverläufe, Schattierungen, Fotodruck oder feine Farbdetails. Hat die Vorlage des Kunden mehr Farben, fasse ähnliche Farben zusammen, bis höchstens ${AI_MAX_COLORS_3D} übrig sind. Der Hintergrund des Fotos zählt nicht dazu.`;
+}
+
 function buildAiPrompt(product, values, hasReference, hasUpload) {
   const parts = [
     product.aiPrompt ||
@@ -73,6 +82,8 @@ function buildAiPrompt(product, values, hasReference, hasUpload) {
   if (texts.length) {
     parts.push("Der vom Kunden gewünschte Personalisierungstext lautet: " + texts.map((v) => `"${v}"`).join(", ") + ". Bringe genau diesen Text an — keinen anderen, keine zusätzlichen oder abweichenden Textzeilen.");
   }
+  const colorRule = colorLimitInstruction(product);
+  if (colorRule) parts.push(colorRule);
   return parts.join(" ");
 }
 
@@ -309,6 +320,6 @@ function initAiPreview(product) {
       refineText.focus();
       return;
     }
-    generate(`Bearbeite das vorherige Bild wie folgt: ${instruction}`, [lastImage]);
+    generate(`Bearbeite das vorherige Bild wie folgt: ${instruction} ${colorLimitInstruction(product)}`.trim(), [lastImage]);
   });
 }
