@@ -326,9 +326,21 @@ async function initProductPage() {
     document.fonts.ready.then(() => drawPreview(product));
   }
 
+  const status = document.getElementById("add-status");
+  function putInCart() {
+    if (addToCart(collectOrder(product))) return true;
+    status.hidden = false;
+    status.textContent = "Der Warenkorb ist voll (zu viele große Fotos). Bitte zuerst zur Kasse gehen.";
+    return false;
+  }
+  document.getElementById("add-cart-btn").addEventListener("click", () => {
+    if (!putInCart()) return;
+    updateCartBadge(true);
+    status.hidden = false;
+    status.innerHTML = 'Im Warenkorb. <a href="checkout.html">Zur Kasse</a>';
+  });
   document.getElementById("order-btn").addEventListener("click", () => {
-    sessionStorage.setItem("rbstudio-order", JSON.stringify(collectOrder(product)));
-    window.location.href = "checkout.html";
+    if (putInCart()) window.location.href = "checkout.html";
   });
 }
 

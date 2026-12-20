@@ -1255,3 +1255,55 @@ main.page .price {
 .co-total strong { font-family: var(--font-display); font-size: 1.8rem; }
 .co-facts { list-style: none; margin: 0; padding: 16px; background: var(--surface-2); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 8px; font-size: .9rem; }
 @media (max-width: 860px) { .co-summary { position: static; order: -1; } }
+
+/* ---------- Warenkorb-Symbol (oben rechts) ---------- */
+.site-header { padding-right: 88px; }
+.cart-link {
+  position: absolute;
+  top: 50%;
+  right: 28px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+  border-radius: 50%;
+  transition: color .15s ease, background .15s ease;
+}
+.cart-link:hover { color: var(--accent-ink); background: var(--surface); }
+.cart-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cart-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-body);
+  font-size: .7rem;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.cart-badge.bump { animation: cart-bump .35s ease; }
+@keyframes cart-bump { 40% { transform: scale(1.35); } }
+@media (max-width: 760px) {
+  .site-header { padding-right: 20px; }
+  .cart-link { right: 10px; top: 50px; }
+}
+
+.add-status { margin: 10px 0 0; font-size: .88rem; color: var(--accent-ink); }
+
+/* Warenkorb-Positionen in der Kasse */
+.cart-items { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 14px; }
+.cart-item { border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+.cart-item-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.cart-item-values { list-style: none; padding: 0; margin: 6px 0; font-size: .88rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
+.cart-remove { background: none; border: none; padding: 0; color: var(--text-muted); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
+.cart-remove:hover { color: var(--accent-ink); }
