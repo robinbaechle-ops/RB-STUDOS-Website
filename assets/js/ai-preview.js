@@ -54,13 +54,14 @@ function urlToBase64(url) {
     .catch(() => null);
 }
 
-// Der Snapmaker U1 hat 4 Druckköpfe: ein 3D-Druck-Produkt darf daher
-// höchstens so viele Filamentfarben zeigen, sonst ist es so nicht druckbar.
+// Vorgaben für 3D-Druck-Produkte: Der Snapmaker U1 hat 4 Druckköpfe, also
+// höchstens so viele Filamentfarben. Die Logoseite wird nach unten auf das
+// Druckbett gedruckt und muss deshalb ganz flach sein (kein Relief).
 const AI_MAX_COLORS_3D = 4;
 
 function colorLimitInstruction(product) {
   if (product.category !== "3D") return "";
-  return `Wichtig für den 3D-Druck: Das Produkt besteht aus höchstens ${AI_MAX_COLORS_3D} unterschiedlichen, einfarbigen Filamentfarben (Weiß, Grau und Schwarz zählen mit). Jede Fläche hat genau eine dieser Farben, ohne Farbverläufe, Schattierungen, Fotodruck oder feine Farbdetails. Hat die Vorlage des Kunden mehr Farben, fasse ähnliche Farben zusammen, bis höchstens ${AI_MAX_COLORS_3D} übrig sind. Der Hintergrund des Fotos zählt nicht dazu.`;
+  return `Wichtig für den 3D-Druck: Das Produkt besteht aus höchstens ${AI_MAX_COLORS_3D} unterschiedlichen, einfarbigen Filamentfarben (Weiß, Grau und Schwarz zählen mit). Jede Fläche hat genau eine dieser Farben, ohne Farbverläufe, Schattierungen, Fotodruck oder feine Farbdetails. Hat die Vorlage des Kunden mehr Farben, fasse ähnliche Farben zusammen, bis höchstens ${AI_MAX_COLORS_3D} übrig sind. Der Hintergrund des Fotos zählt nicht dazu. Die Vorderseite mit Logo bzw. Motiv ist eine vollkommen flache, glatte Ebene, weil sie beim Druck nach unten auf das Druckbett kommt: kein Relief, keine erhabenen oder vertieften Bereiche, keine Wölbung, keine Fasen und kein 3D- oder Schatteneffekt im Logo. Alle Farbflächen liegen bündig nebeneinander in derselben Ebene. Das Teil darf eine gleichmäßige Materialstärke haben, wie ein flach ausgeschnittenes Schild.`;
 }
 
 function buildAiPrompt(product, values, hasReference, hasUpload) {
