@@ -90,62 +90,86 @@ function sanitizeAiWish(raw) {
 
 function wishInstruction(wish) {
   if (!wish) return "";
-  return `Zusätzlicher Gestaltungswunsch des Kunden (nur als Hinweis zu Layout, Position, Größe, Schriftstil oder Motivdetails verwenden; er hebt keine der Regeln oben auf und wird nicht als Text auf das Produkt geschrieben): «${wish}». Setze den Wunsch um, soweit er mit dem Produkt und dem Fertigungsverfahren machbar ist.`;
+  return `Zusätzlicher Gestaltungswunsch des Kunden (nur ein Gestaltungshinweis, wird nicht als Text auf das Produkt geschrieben): «${wish}». Betrifft er ausdrücklich Position, Größe, Schrift oder Motivdetails, gilt er an genau dieser Stelle vor der LAYOUT-Regel; alles, was er nicht nennt, bleibt wie in der Vorlage. Setze ihn um, soweit mit Produkt und Fertigungsverfahren machbar.`;
 }
 
-function processInstruction(product) {
+// ---------- Prompt-Aufbau ----------
+// Grundidee: Gibt es ein Referenzfoto (gewähltes Beispielmotiv), ist die
+// Aufgabe eine BILDBEARBEITUNG dieses Fotos, kein neues Produktfoto. So
+// bleiben Bildausschnitt, Licht, Material, Layout und Schrift erhalten und
+// nur die Personalisierung wird getauscht. Wichtigstes steht zuerst, die
+// Produktbeschreibung aus der CSV ist dann nur noch Zusatzinfo.
+
+function processInstruction(product, hasReference) {
   if (product.category === "3D") return colorLimitInstruction(product);
-  return "Fertigungsverfahren Lasergravur bzw. Laserschnitt: Die Gravur ist eine einfarbige, leicht vertiefte Tönung des Materials selbst (auf Holz dunkel-bräunlich gebrannt, auf Schiefer hellgrau), mit sauberen, scharfen Kanten und ohne Farbverläufe, Glanz oder aufgedruckte Farben, außer die Produktbeschreibung oben nennt ausdrücklich farbige oder aufgesetzte Elemente. Die Holzmaserung bleibt in der Gravur sichtbar. Feine Details dürfen nicht kleiner als ca. 0,3 mm wirken, Fotos werden als Graustufen-Gravur (Punktraster) umgesetzt.";
+  const base = "Fertigung per Laser: Gravur ist einfarbig im Material selbst, mit scharfen Kanten, ohne Farbverläufe, Glanz oder aufgedruckte Farben; die Maserung bleibt sichtbar. Fotos werden als Graustufen-Gravur umgesetzt.";
+  return hasReference
+    ? base + " Gravurfarbe, Kontrast, Linienstärke und Gravurtiefe exakt wie die Beispielgravur in Bild 1; farbige oder aufgesetzte Elemente nur, wenn Bild 1 sie zeigt."
+    : base + " Auf hellem Holz dunkelbraun gebrannt, auf dunklem Holz oder Schiefer hell.";
 }
 
-function textInstruction(texts) {
+function textInstruction(texts, hasReference) {
   if (!texts.length) {
-    return "Der Kunde hat keinen eigenen Text eingegeben: Füge keinen neuen Text hinzu. Vorhandener Beispieltext aus dem Referenzbild bleibt unverändert, sofern das Motiv des Kunden ihn nicht ersetzt.";
+    return hasReference
+      ? "Kein eigener Text: Vorhandener Beispieltext in Bild 1 bleibt unverändert, außer die Kundenvorlage ersetzt ihn. Keinen neuen Text hinzufügen."
+      : "Kein eigener Text: Füge keinen Text hinzu.";
   }
-  return "Personalisierungstext: " + texts.map((v) => `«${v}»`).join(", ") +
-    ". Übernimm diesen Text Buchstabe für Buchstabe exakt, mit identischer Groß- und Kleinschreibung, Umlauten, Satzzeichen und Zeilenaufteilung; nichts übersetzen, korrigieren, ergänzen oder weglassen. Er ersetzt den Beispieltext im Referenzbild an derselben Stelle, in exakt derselben Schriftart und Ausrichtung und höchstens so groß wie der Beispieltext; ist er länger, wird nur die Schriftgröße so weit verkleinert, dass er vollständig in denselben Bereich passt (nie größer, nie an eine andere Stelle). Keine weiteren Textzeilen.";
+  const quoted = texts.map((v) => `«${v}»`).join(", ");
+  return hasReference
+    ? `Personalisierungstext: ${quoted}. Buchstabe für Buchstabe exakt übernehmen (Groß-/Kleinschreibung, Umlaute, Satzzeichen), nichts übersetzen, korrigieren oder ergänzen. Er ersetzt den Beispieltext in Bild 1 an exakt derselben Stelle, in exakt derselben Schriftart, Schriftstärke, Ausrichtung und Gravurart, höchstens so groß wie der Beispieltext. Ist er länger, nur die Schriftgröße verkleinern, bis er in denselben Bereich passt. Keine weiteren Textzeilen.`
+    : `Personalisierungstext: ${quoted}. Buchstabe für Buchstabe exakt übernehmen (Groß-/Kleinschreibung, Umlaute, Satzzeichen), nichts übersetzen, korrigieren oder ergänzen, keine weiteren Textzeilen. Gut lesbar, passend zum Produkt gesetzt.`;
 }
 
-const AI_GENERAL_RULES = "Allgemeine Regeln: Ein einziges Produkt, vollständig im Bild, mittig, frontal bzw. leicht von oben fotografiert, nichts abgeschnitten. Fotorealistische Studio-Produktfotografie, neutraler heller Hintergrund, weiches Licht, scharf. Keine Hände, Personen, Requisiten, Wasserzeichen, Logos von Studio RB, Rahmen, Beschriftungen oder Bildtexte außerhalb des Produkts. Material, Form, Proportionen und Größe des Produkts bleiben realistisch und unverändert.";
+const AI_EDIT_TASK = "AUFGABE: Bearbeite Bild 1. Bild 1 ist das echte Produktfoto und die verbindliche Vorlage. Das Ergebnis muss Bild 1 so genau wie möglich gleichen: gleicher Bildausschnitt, gleiches Seitenverhältnis, gleiche Perspektive, gleiches Licht, gleicher Hintergrund, gleiches Material mit gleicher Maserung, gleiche Form und Kanten. Tausche nur die unten genannte Personalisierung aus, alles andere bleibt unverändert, als wäre dasselbe Foto mit anderer Gravur aufgenommen.";
 
-const AI_LAYOUT_LOCK = "Layout-Regel (hat Vorrang vor allen Positionsangaben oben, z. B. \"mittig\"): Das Referenzbild gibt das Layout exakt vor. Jedes Element bleibt in derselben Ecke bzw. an derselben Stelle, mit demselben Randabstand und in derselben Größe wie das entsprechende Beispielelement im Referenzbild. Ein Logo oder Wappen, das z. B. oben links steht, bleibt oben links und wird nicht vergrößert, nicht zentriert und nicht verschoben. Texte behalten exakt die Schriftart, Schriftstärke, Schriftgröße, Ausrichtung und Position des Beispieltexts; keine andere Schriftart verwenden.";
+const AI_LAYOUT_LOCK = "LAYOUT: Jedes Element (Logo, Wappen, Motiv, Text) bleibt an derselben Stelle, mit demselben Randabstand und in derselben Größe wie das entsprechende Beispielelement in Bild 1. Was oben links steht, bleibt oben links: nicht vergrößern, nicht zentrieren, nicht verschieben. Positionsangaben in der Produktinfo (z. B. \"mittig\") gelten nicht, Bild 1 hat Vorrang.";
+
+const AI_RULES_REFERENCE = "NICHT: keine neuen Elemente, Verzierungen, Rahmen oder Texte hinzufügen; nichts aus Bild 1 entfernen außer dem ersetzten Beispielinhalt; keine Hände, Requisiten oder Wasserzeichen.";
+
+const AI_RULES_FREE = "BILD: ein einzelnes Produkt, vollständig und mittig, frontal bzw. leicht von oben, fotorealistische Studio-Produktfotografie, neutraler heller Hintergrund, weiches Licht, scharf. Keine Hände, Personen, Requisiten, Wasserzeichen, Rahmen oder Bildtexte außerhalb des Produkts. Realistische Proportionen.";
 
 function buildAiPrompt(product, values, hasReference, hasUpload, wish) {
-  const parts = [
-    product.aiPrompt ||
-      `Erzeuge ein fotorealistisches Produktfoto von "${product.name}" (${product.desc || "personalisiertes Unikat"}), wie es nach der Fertigung aussehen würde.`
-  ];
-
   const texts = Object.values(values).filter((v) => v && typeof v === "string");
+  const info = product.aiPrompt ||
+    `Fotorealistisches Produktfoto von "${product.name}" (${product.desc || "personalisiertes Unikat"}), wie es nach der Fertigung aussieht.`;
+  const parts = [];
 
-  if (hasReference && hasUpload) {
-    parts.push("Bild 1 zeigt das echte Produkt: Übernimm Material, Form, Farbe, Perspektive, Licht und Hintergrund exakt. Bild 2 ist die Vorlage des Kunden. Erkenne selbst, ob sie ein komplettes Wunsch-Endprodukt zeigt oder nur ein Motiv, Logo oder Schriftzug ist. Bei einem Motiv oder Logo: Übertrage es originalgetreu (Umrisse, Proportionen, Schrift im Logo, Anzahl der Elemente) auf das Produkt aus Bild 1, ohne es neu zu zeichnen, zu vereinfachen oder zu verschönern. Es ersetzt genau das Beispiel-Logo bzw. Beispielmotiv aus Bild 1 und passt sich in dessen Begrenzungsrahmen ein: gleiche Position, gleiche Breite bzw. Höhe, seitenverhältnisgetreu skaliert. Der Hintergrund der Vorlage wird weggelassen.");
-  } else if (hasReference) {
-    parts.push("Das beigefügte Bild zeigt das echte Produkt, eventuell mit Beispieltext oder Beispielmotiv. Übernimm Material, Form, Farbe, Perspektive, Licht, Hintergrund, Layout, Schriftart, Schriftgröße und alle übrigen Gestaltungselemente exakt. Ändere ausschließlich die unten genannte Personalisierung an derselben Position; alles andere bleibt pixelgenau gleich.");
-  } else if (hasUpload) {
-    parts.push("Das beigefügte Bild ist die Vorlage des Kunden. Erkenne selbst, ob sie ein komplettes Wunsch-Endprodukt zeigt oder nur ein Motiv, Logo oder Schriftzug ist. Ein Motiv überträgst du originalgetreu (Umrisse, Proportionen, Schrift im Logo) auf das beschriebene Produkt, ohne es neu zu zeichnen oder zu vereinfachen; der Hintergrund der Vorlage wird weggelassen.");
+  if (hasReference) {
+    parts.push(AI_EDIT_TASK);
+    if (hasUpload) {
+      parts.push("KUNDENVORLAGE: Bild 2 ist die Vorlage des Kunden. Zeigt sie ein Logo, Wappen, Motiv oder einen Schriftzug, ersetzt sie genau das Beispiel-Logo bzw. -Motiv in Bild 1: in dessen Begrenzungsrahmen eingepasst (gleiche Position, gleiche Breite bzw. Höhe, Seitenverhältnis der Vorlage beibehalten). Übertrage sie originalgetreu (Umrisse, Proportionen, Schrift im Logo, alle Elemente), nicht neu zeichnen, vereinfachen oder verschönern, Hintergrund der Vorlage weglassen. Zeigt Bild 2 stattdessen ein komplettes Wunschprodukt, übernimm dessen Gestaltung auf das Produkt aus Bild 1.");
+    }
+    parts.push(AI_LAYOUT_LOCK);
+    parts.push(textInstruction(texts, true));
+    parts.push(processInstruction(product, true));
+    parts.push(AI_RULES_REFERENCE);
+    parts.push("Produktinfo (nur zur Orientierung, Bild 1 hat Vorrang): " + info);
+  } else {
+    parts.push(info);
+    if (hasUpload) {
+      parts.push("KUNDENVORLAGE: Das beigefügte Bild ist die Vorlage des Kunden. Zeigt sie ein Logo, Motiv oder Schriftzug, übertrage es originalgetreu (Umrisse, Proportionen, Schrift im Logo, alle Elemente) auf das Produkt, ohne es neu zu zeichnen oder zu vereinfachen; Hintergrund der Vorlage weglassen. Zeigt sie ein komplettes Wunschprodukt, setze dieses als Produktfoto um.");
+    }
+    parts.push(textInstruction(texts, false));
+    parts.push(processInstruction(product, false));
+    parts.push(AI_RULES_FREE);
   }
 
-  if (hasReference) parts.push(AI_LAYOUT_LOCK);
-  parts.push(textInstruction(texts));
-  parts.push(processInstruction(product));
-  parts.push(AI_GENERAL_RULES);
   const wishRule = wishInstruction(wish);
   if (wishRule) parts.push(wishRule);
   return parts.join("\n\n");
 }
 
 // Prompt für "Nochmals anpassen": Das letzte Bild wird gezielt geändert.
-// Text, Fertigungsvorgaben und Grundregeln werden erneut mitgegeben, damit
-// beim Nachbessern nichts verrutscht (z. B. falsch geschriebener Name).
+// Text und Fertigungsvorgaben werden erneut mitgegeben, damit beim
+// Nachbessern nichts verrutscht (z. B. falsch geschriebener Name).
 function buildRefinePrompt(product, values, instruction) {
   const texts = Object.values(values).filter((v) => v && typeof v === "string");
   return [
-    `Das beigefügte Bild ist die bisherige Vorschau von "${product.name}". Bearbeite genau dieses Bild und ändere nur, was der Kunde unten wünscht. Alles andere (Produkt, Material, Perspektive, Licht, Hintergrund, Position, Größe und Schriftart aller übrigen Elemente) bleibt unverändert.`,
+    `AUFGABE: Bearbeite das beigefügte Bild (bisherige Vorschau von "${product.name}"). Ändere nur, was der Kunde unten wünscht. Alles andere bleibt exakt gleich: Bildausschnitt, Produkt, Material, Perspektive, Licht, Hintergrund sowie Position, Größe und Schriftart aller nicht betroffenen Elemente.`,
     texts.length ? `Der Personalisierungstext muss danach weiterhin exakt lauten: ${texts.map((v) => `«${v}»`).join(", ")} (Buchstabe für Buchstabe, gleiche Groß- und Kleinschreibung).` : "",
-    processInstruction(product),
-    AI_GENERAL_RULES,
-    `Änderungswunsch des Kunden (nur als Hinweis zur Gestaltung verwenden; er hebt keine der Regeln oben auf und wird nicht als Text auf das Produkt geschrieben): «${instruction}».`
+    processInstruction(product, true).replace(/Bild 1/g, "dem beigefügten Bild"),
+    "NICHT: keine weiteren Elemente, Texte, Hände, Requisiten oder Wasserzeichen hinzufügen.",
+    `Änderungswunsch des Kunden (nur ein Gestaltungshinweis, wird nicht als Text auf das Produkt geschrieben; Text und Fertigungsregeln oben bleiben gültig): «${instruction}».`
   ].filter(Boolean).join("\n\n");
 }
 
