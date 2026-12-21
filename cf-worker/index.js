@@ -12,7 +12,7 @@ const NOTIFY_EMAIL = "robinbaechle@googlemail.com";
 
 const GEMINI_MODEL = "gemini-nano-banana-3";
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-const MAX_PROMPT_LENGTH = 4500;
+const MAX_PROMPT_LENGTH = 6000;
 
 // Wird vor jeden Prompt gesetzt. Der Prompt wird im Browser gebaut, also
 // könnte jemand die Anfrage fälschen; diese Grundregeln stehen deshalb hier

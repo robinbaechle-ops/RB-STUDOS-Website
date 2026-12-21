@@ -103,10 +103,12 @@ function textInstruction(texts) {
     return "Der Kunde hat keinen eigenen Text eingegeben: Füge keinen neuen Text hinzu. Vorhandener Beispieltext aus dem Referenzbild bleibt unverändert, sofern das Motiv des Kunden ihn nicht ersetzt.";
   }
   return "Personalisierungstext: " + texts.map((v) => `«${v}»`).join(", ") +
-    ". Übernimm diesen Text Buchstabe für Buchstabe exakt, mit identischer Groß- und Kleinschreibung, Umlauten, Satzzeichen und Zeilenaufteilung; nichts übersetzen, korrigieren, ergänzen oder weglassen. Er ersetzt den Beispieltext im Referenzbild an derselben Stelle, in derselben Schriftart und mit vergleichbarer Größe; ist er länger, wird die Schrift so weit verkleinert, dass er vollständig und gut lesbar in denselben Bereich passt. Keine weiteren Textzeilen.";
+    ". Übernimm diesen Text Buchstabe für Buchstabe exakt, mit identischer Groß- und Kleinschreibung, Umlauten, Satzzeichen und Zeilenaufteilung; nichts übersetzen, korrigieren, ergänzen oder weglassen. Er ersetzt den Beispieltext im Referenzbild an derselben Stelle, in exakt derselben Schriftart und Ausrichtung und höchstens so groß wie der Beispieltext; ist er länger, wird nur die Schriftgröße so weit verkleinert, dass er vollständig in denselben Bereich passt (nie größer, nie an eine andere Stelle). Keine weiteren Textzeilen.";
 }
 
 const AI_GENERAL_RULES = "Allgemeine Regeln: Ein einziges Produkt, vollständig im Bild, mittig, frontal bzw. leicht von oben fotografiert, nichts abgeschnitten. Fotorealistische Studio-Produktfotografie, neutraler heller Hintergrund, weiches Licht, scharf. Keine Hände, Personen, Requisiten, Wasserzeichen, Logos von Studio RB, Rahmen, Beschriftungen oder Bildtexte außerhalb des Produkts. Material, Form, Proportionen und Größe des Produkts bleiben realistisch und unverändert.";
+
+const AI_LAYOUT_LOCK = "Layout-Regel (hat Vorrang vor allen Positionsangaben oben, z. B. \"mittig\"): Das Referenzbild gibt das Layout exakt vor. Jedes Element bleibt in derselben Ecke bzw. an derselben Stelle, mit demselben Randabstand und in derselben Größe wie das entsprechende Beispielelement im Referenzbild. Ein Logo oder Wappen, das z. B. oben links steht, bleibt oben links und wird nicht vergrößert, nicht zentriert und nicht verschoben. Texte behalten exakt die Schriftart, Schriftstärke, Schriftgröße, Ausrichtung und Position des Beispieltexts; keine andere Schriftart verwenden.";
 
 function buildAiPrompt(product, values, hasReference, hasUpload, wish) {
   const parts = [
@@ -117,13 +119,14 @@ function buildAiPrompt(product, values, hasReference, hasUpload, wish) {
   const texts = Object.values(values).filter((v) => v && typeof v === "string");
 
   if (hasReference && hasUpload) {
-    parts.push("Bild 1 zeigt das echte Produkt: Übernimm Material, Form, Farbe, Perspektive, Licht und Hintergrund exakt. Bild 2 ist die Vorlage des Kunden. Erkenne selbst, ob sie ein komplettes Wunsch-Endprodukt zeigt oder nur ein Motiv, Logo oder Schriftzug ist. Bei einem Motiv: Übertrage es originalgetreu (Umrisse, Proportionen, Schrift im Logo, Anzahl der Elemente) auf das Produkt aus Bild 1, ohne es neu zu zeichnen, zu vereinfachen oder zu verschönern; es ersetzt das Beispielmotiv an dessen Position und Größe. Der Hintergrund der Vorlage wird weggelassen.");
+    parts.push("Bild 1 zeigt das echte Produkt: Übernimm Material, Form, Farbe, Perspektive, Licht und Hintergrund exakt. Bild 2 ist die Vorlage des Kunden. Erkenne selbst, ob sie ein komplettes Wunsch-Endprodukt zeigt oder nur ein Motiv, Logo oder Schriftzug ist. Bei einem Motiv oder Logo: Übertrage es originalgetreu (Umrisse, Proportionen, Schrift im Logo, Anzahl der Elemente) auf das Produkt aus Bild 1, ohne es neu zu zeichnen, zu vereinfachen oder zu verschönern. Es ersetzt genau das Beispiel-Logo bzw. Beispielmotiv aus Bild 1 und passt sich in dessen Begrenzungsrahmen ein: gleiche Position, gleiche Breite bzw. Höhe, seitenverhältnisgetreu skaliert. Der Hintergrund der Vorlage wird weggelassen.");
   } else if (hasReference) {
     parts.push("Das beigefügte Bild zeigt das echte Produkt, eventuell mit Beispieltext oder Beispielmotiv. Übernimm Material, Form, Farbe, Perspektive, Licht, Hintergrund, Layout, Schriftart, Schriftgröße und alle übrigen Gestaltungselemente exakt. Ändere ausschließlich die unten genannte Personalisierung an derselben Position; alles andere bleibt pixelgenau gleich.");
   } else if (hasUpload) {
     parts.push("Das beigefügte Bild ist die Vorlage des Kunden. Erkenne selbst, ob sie ein komplettes Wunsch-Endprodukt zeigt oder nur ein Motiv, Logo oder Schriftzug ist. Ein Motiv überträgst du originalgetreu (Umrisse, Proportionen, Schrift im Logo) auf das beschriebene Produkt, ohne es neu zu zeichnen oder zu vereinfachen; der Hintergrund der Vorlage wird weggelassen.");
   }
 
+  if (hasReference) parts.push(AI_LAYOUT_LOCK);
   parts.push(textInstruction(texts));
   parts.push(processInstruction(product));
   parts.push(AI_GENERAL_RULES);
@@ -138,7 +141,7 @@ function buildAiPrompt(product, values, hasReference, hasUpload, wish) {
 function buildRefinePrompt(product, values, instruction) {
   const texts = Object.values(values).filter((v) => v && typeof v === "string");
   return [
-    `Das beigefügte Bild ist die bisherige Vorschau von "${product.name}". Bearbeite genau dieses Bild und ändere nur, was der Kunde unten wünscht. Alles andere (Produkt, Material, Perspektive, Licht, Hintergrund, übrige Gravur) bleibt unverändert.`,
+    `Das beigefügte Bild ist die bisherige Vorschau von "${product.name}". Bearbeite genau dieses Bild und ändere nur, was der Kunde unten wünscht. Alles andere (Produkt, Material, Perspektive, Licht, Hintergrund, Position, Größe und Schriftart aller übrigen Elemente) bleibt unverändert.`,
     texts.length ? `Der Personalisierungstext muss danach weiterhin exakt lauten: ${texts.map((v) => `«${v}»`).join(", ")} (Buchstabe für Buchstabe, gleiche Groß- und Kleinschreibung).` : "",
     processInstruction(product),
     AI_GENERAL_RULES,
