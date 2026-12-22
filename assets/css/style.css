@@ -1329,6 +1329,8 @@ main.page .price {
 .cart-item { border-bottom: 1px solid var(--border); padding-bottom: 14px; }
 .cart-item-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
 .cart-item-values { list-style: none; padding: 0; margin: 6px 0; font-size: .88rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
+.cart-preview { margin: 10px 0; font-size: .8rem; color: var(--text-muted); }
+.cart-preview img { display: block; width: 100%; height: auto; border-radius: var(--radius-md); margin-bottom: 6px; }
 .cart-remove { background: none; border: none; padding: 0; color: var(--text-muted); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
 .cart-remove:hover { color: var(--accent-ink); }
 

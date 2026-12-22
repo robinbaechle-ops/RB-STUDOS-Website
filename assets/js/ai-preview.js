@@ -10,10 +10,87 @@ const AI_WORKER_URL = "https://ai.studio-rb.net/";
 const AI_SESSION_LIMIT = 5;
 const AI_SESSION_KEY = "rbstudio-ai-count";
 
-let aiConfirmedPreview = null; // von collectOrder() in customizer.js gelesen
+// Liefert das Bild der angezeigten Vorschau, sofern es noch zu den Eingaben
+// passt, sonst null. Wird in initAiPreview() gesetzt und von collectOrder()
+// in customizer.js gelesen.
+let getConfirmedAiPreview = () => null;
 
-function getConfirmedAiPreview() {
-  return aiConfirmedPreview;
+// ---------- Zwischenspeicher für fertige Vorschauen ----------
+// Pro Produkt und Motiv bleibt die letzte Vorschau im sessionStorage, also
+// bis der Browser-Tab geschlossen wird. Aufbau:
+// { [Produkt-ID]: { last: Motiv, previews: { [Motiv]: Vorschau } } }
+// Vorschau = { image, values, uploadName, createdAt }, Motiv = Foto-Adresse.
+const AI_STORE_KEY = "rbstudio-ai-previews";
+const AI_IMAGE_MAX_SIDE = 1200;
+let aiStoreCache = null;
+
+function aiStore() {
+  if (!aiStoreCache) {
+    try {
+      aiStoreCache = JSON.parse(sessionStorage.getItem(AI_STORE_KEY) || "{}") || {};
+    } catch (e) {
+      aiStoreCache = {};
+    }
+  }
+  return aiStoreCache;
+}
+
+function aiSavedForProduct(productId) {
+  return aiStore()[productId] || { last: null, previews: {} };
+}
+
+// Ist der Speicher voll, fallen die ältesten Vorschauen aus der gespeicherten
+// Fassung heraus. Auf der offenen Seite bleiben sie trotzdem verfügbar.
+function aiWriteStore() {
+  const copy = JSON.parse(JSON.stringify(aiStore()));
+  for (;;) {
+    try {
+      sessionStorage.setItem(AI_STORE_KEY, JSON.stringify(copy));
+      return;
+    } catch (e) {
+      const all = Object.values(copy).flatMap((p) =>
+        Object.entries(p.previews).map(([motif, entry]) => ({ p, motif, at: entry.createdAt })));
+      if (!all.length) return;
+      const oldest = all.reduce((a, b) => (b.at < a.at ? b : a));
+      delete oldest.p.previews[oldest.motif];
+    }
+  }
+}
+
+function aiSavePreview(productId, motif, entry) {
+  const saved = aiSavedForProduct(productId);
+  saved.previews[motif] = entry;
+  saved.last = motif;
+  aiStore()[productId] = saved;
+  aiWriteStore();
+}
+
+function aiRememberLastMotif(productId, motif) {
+  const saved = aiSavedForProduct(productId);
+  if (saved.last === motif) return;
+  saved.last = motif;
+  aiWriteStore();
+}
+
+// Das KI-Bild kommt als großes PNG. Als JPEG passt es in Zwischenspeicher,
+// Warenkorb und später in die Bestätigungs-E-Mail.
+function aiCompressImage(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, AI_IMAGE_MAX_SIDE / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
 }
 
 function aiGenerationsUsed() {
@@ -298,7 +375,11 @@ function initAiPreview(product) {
   const refineText = document.getElementById("ai-refine-text");
   const refineSubmit = document.getElementById("ai-refine-submit");
 
-  let lastImage = null; // { base64, mimeType } — letztes generiertes Bild, Basis für "Nochmals anpassen"
+  let lastImage = null; // { base64, mimeType } — angezeigtes Bild, Basis für "Nochmals anpassen"
+  let current = null; // gespeicherte Vorschau, die gerade angezeigt wird
+  let busy = false;
+  let staleNoteShown = false;
+  let uploadChanged = false; // neues Bild gewählt, während diese Vorschau angezeigt wird
 
   // Referenzfoto für die KI: das in der Galerie ausgewählte Motiv (falls der
   // Kunde eines gewählt hat), sonst das Standard-Produktfoto. Wird bei jeder
@@ -317,16 +398,122 @@ function initAiPreview(product) {
     statusEl.classList.toggle("error", !!isError);
   }
 
-  function setBusy(busy) {
+  function setBusy(value) {
+    busy = value;
     generateBtn.disabled = busy;
     refineSubmit.disabled = busy;
   }
+
+  // Solange die KI arbeitet, gibt es noch nichts zu speichern: Beim Verlassen
+  // der Seite fragt der Browser deshalb nach.
+  window.addEventListener("beforeunload", (evt) => {
+    if (busy) evt.preventDefault();
+  });
+
+  function textInputs() {
+    return product.fields.filter((f) => f.type === "text")
+      .map((f) => document.getElementById(f.id)).filter(Boolean);
+  }
+
+  function currentTexts() {
+    const texts = {};
+    textInputs().forEach((el) => { texts[el.id] = el.value.trim(); });
+    return texts;
+  }
+
+  function sameTexts(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  // Passt die Vorschau nicht mehr zu Text oder hochgeladenem Bild, darf sie
+  // nicht mit in den Warenkorb.
+  function isStale(entry) {
+    const file = photoInput.files[0];
+    return !sameTexts(entry.values, currentTexts()) || (uploadChanged && !!file && file.name !== entry.uploadName);
+  }
+
+  function updateStaleNote() {
+    const stale = !busy && !!current && isStale(current);
+    if (stale) {
+      setStatus("Du hast Text oder Bild geändert. Diese Vorschau zeigt noch die alte Fassung und kommt so nicht in den Warenkorb. Erzeuge dafür bitte eine neue Vorschau.");
+    } else if (staleNoteShown) {
+      setStatus("");
+    }
+    staleNoteShown = stale;
+  }
+
+  // Zeigt die gespeicherte Vorschau zum gewählten Motiv oder blendet den
+  // Vorschau-Rahmen aus, wenn es dafür noch keine gibt.
+  function showSavedPreview() {
+    if (busy) return;
+    const motif = getReferenceImageUrl() || "";
+    const saved = aiSavedForProduct(product.id);
+    current = saved.previews[motif] || null;
+    uploadChanged = false;
+    const match = current ? /^data:(.+);base64,(.+)$/.exec(current.image) : null;
+    lastImage = match ? { mimeType: match[1], base64: match[2] } : null;
+
+    document.getElementById("preview-panel").hidden = !current;
+    document.getElementById("preview-caption").hidden = !current;
+    resultImg.hidden = !current;
+    resultBox.hidden = !current;
+    refineBox.hidden = true;
+    setStatus("");
+    staleNoteShown = false;
+    if (!current) return;
+
+    resultImg.src = current.image;
+    aiRememberLastMotif(product.id, motif);
+    // Text der Vorschau zurückholen, ohne etwas neu Getipptes zu überschreiben.
+    const typed = currentTexts();
+    const replaceable = Object.values(typed).every((v) => !v) ||
+      Object.values(saved.previews).some((p) => sameTexts(p.values, typed));
+    if (replaceable) textInputs().forEach((el) => { el.value = current.values[el.id] || ""; });
+    updateStaleNote();
+  }
+
+  getConfirmedAiPreview = () => (!busy && current && !isStale(current) ? current.image : null);
+
+  textInputs().forEach((el) => el.addEventListener("input", updateStaleNote));
+  photoInput.addEventListener("change", () => {
+    uploadChanged = true;
+    updateStaleNote();
+  });
+
+  // Beim ersten Mal (Galerie fertig geladen) das Motiv der zuletzt gezeigten
+  // Vorschau wieder auswählen, danach dem Motivwechsel folgen.
+  let restored = false;
+  function onMotifChange() {
+    if (!restored) {
+      restored = true;
+      const { last, previews } = aiSavedForProduct(product.id);
+      const thumb = last && previews[last] && Array.from(document.querySelectorAll("#gallery-thumbs .gallery-thumb"))
+        .find((t) => t.querySelector("img").getAttribute("src") === last);
+      if (thumb) {
+        thumb.click(); // löst das Ereignis erneut aus
+        return;
+      }
+    }
+    showSavedPreview();
+  }
+  document.addEventListener("motifchange", onMotifChange);
+  if (!product.folder) onMotifChange();
 
   async function generate(prompt, images, referenceUrl) {
     if (aiGenerationsUsed() >= AI_SESSION_LIMIT) {
       setStatus(`Du hast das Limit von ${AI_SESSION_LIMIT} KI-Vorschauen für diese Sitzung erreicht. Lade die Seite neu oder bestelle direkt mit deinen Angaben.`, true);
       return;
     }
+
+    const refining = !!lastImage && images[0] === lastImage;
+    if (refining && isStale(current)) {
+      updateStaleNote();
+      return;
+    }
+    const motif = getReferenceImageUrl() || "";
+    const values = currentTexts();
+    const file = photoInput.files[0];
+    const uploadName = refining ? current.uploadName : (file ? file.name : "");
 
     setBusy(true);
     setStatus("");
@@ -336,22 +523,21 @@ function initAiPreview(product) {
 
     try {
       const data = await callAiWorker({ prompt, images: images.filter(Boolean) });
+      const image = await aiCompressImage(`data:${data.mimeType || "image/png"};base64,${data.imageBase64}`);
       progress.done();
       aiRegisterGeneration();
-      lastImage = { base64: data.imageBase64, mimeType: data.mimeType || "image/png" };
-      resultImg.src = `data:${lastImage.mimeType};base64,${lastImage.base64}`;
-      resultImg.hidden = false;
-      document.getElementById("preview-panel").hidden = false;
-      document.getElementById("preview-caption").hidden = false;
-      resultBox.hidden = false;
-      setStatus("");
+      aiSavePreview(product.id, motif, { image, values, uploadName, createdAt: Date.now() });
+      setBusy(false);
+      showSavedPreview();
+      if ((getReferenceImageUrl() || "") !== motif) {
+        setStatus("Deine Vorschau ist fertig. Wähle oben wieder das Motiv, für das du sie gestartet hast, dann siehst du sie.");
+      }
     } catch (err) {
       console.error(err);
       progress.fail();
-      if (lastImage) {
-        resultImg.hidden = false;
-        document.getElementById("preview-caption").hidden = false;
-      }
+      setBusy(false);
+      showSavedPreview();
+      staleNoteShown = false;
       setStatus("Die KI-Vorschau konnte gerade nicht erzeugt werden. Bitte versuch es später erneut oder bestelle direkt mit deinen Angaben.", true);
     } finally {
       setBusy(false);
@@ -393,9 +579,12 @@ function initAiPreview(product) {
   });
 
   goodBtn.addEventListener("click", () => {
-    aiConfirmedPreview = lastImage ? `data:${lastImage.mimeType};base64,${lastImage.base64}` : null;
     refineBox.hidden = true;
-    setStatus("Vorschau übernommen — sie wird deiner Bestellung beigelegt.");
+    if (current && isStale(current)) {
+      updateStaleNote();
+      return;
+    }
+    setStatus("Vorschau übernommen. Sie kommt mit in den Warenkorb.");
   });
 
   refineBtn.addEventListener("click", () => {
