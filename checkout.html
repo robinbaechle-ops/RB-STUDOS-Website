@@ -70,11 +70,16 @@
         </section>
 
         <section class="co-section">
-          <h2><span class="co-num">2</span>Lieferadresse</h2>
+          <h2><span class="co-num">2</span>Lieferung</h2>
+          <div class="co-row">
+            <label class="co-option"><input type="radio" name="delivery" value="Versand" checked><span><strong>Versand mit DHL</strong><br><small>4,49 €, ab 50 € kostenlos</small></span></label>
+            <label class="co-option"><input type="radio" name="delivery" value="Abholung"><span><strong>Selbst abholen</strong><br><small>Kostenlos in 79761 Waldshut-Tiengen, oberhalb der Schwarzlandstraße 9. Den Termin stimmen wir per E-Mail ab.</small></span></label>
+          </div>
           <div class="co-row">
             <label class="co-field">Vorname<input name="firstName" autocomplete="given-name" required></label>
             <label class="co-field">Nachname<input name="lastName" autocomplete="family-name" required></label>
           </div>
+          <div class="co-section" id="address-fields">
           <label class="co-field">Firma (optional)<input name="company" autocomplete="organization"></label>
           <div class="co-row">
             <label class="co-field co-grow">Straße und Hausnummer<input name="street" autocomplete="address-line1" required></label>
@@ -84,6 +89,7 @@
             <label class="co-field co-plz">PLZ<input name="zip" autocomplete="postal-code" inputmode="numeric" required></label>
             <label class="co-field">Ort<input name="city" autocomplete="address-level2" required></label>
             <label class="co-field">Land<select name="country" autocomplete="country-name"><option>Deutschland</option><option>Österreich</option><option>Schweiz</option></select></label>
+          </div>
           </div>
         </section>
 
@@ -109,7 +115,7 @@
         <p class="co-small"><a href="laser.html">Weitere Artikel hinzufügen</a></p>
         <dl class="co-lines">
           <div><dt>Zwischensumme</dt><dd id="sum-sub"></dd></div>
-          <div><dt>Versand DHL</dt><dd id="sum-ship"></dd></div>
+          <div><dt id="ship-label">Versand DHL</dt><dd id="sum-ship"></dd></div>
         </dl>
         <div class="co-total"><span>Gesamt</span><strong id="sum-total"></strong></div>
         <p class="co-muted co-small">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
@@ -133,7 +139,7 @@
   <script src="assets/js/csv.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/products.js"></script>
-  <script src="assets/js/checkout.js?v=20261222a"></script>
+  <script src="assets/js/checkout.js?v=20261222b"></script>
   <script src="assets/js/cart.js"></script>
   <script src="assets/js/nav.js"></script>
 </body>
