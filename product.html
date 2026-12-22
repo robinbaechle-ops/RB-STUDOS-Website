@@ -89,12 +89,17 @@
         <form id="fields" onsubmit="return false;"></form>
 
         <section class="ai-preview" id="ai-preview">
-          <button class="btn" id="ai-generate-btn" type="button">KI Vorschau generieren</button>
-
           <div class="field">
             <label for="ai-photo-input">Eigenes Foto hochladen</label>
             <input type="file" id="ai-photo-input" accept="image/png, image/jpeg">
           </div>
+
+          <div class="ai-refine ai-wish">
+            <label for="ai-wish-text">Deine Wünsche zum Bild (optional)</label>
+            <textarea id="ai-wish-text" maxlength="250" placeholder="z. B. Schrift etwas größer, Logo oben links, Name in Schreibschrift, Herz statt Stern …"></textarea>
+          </div>
+
+          <button class="btn" id="ai-generate-btn" type="button">KI Vorschau generieren</button>
 
           <details class="ai-hint">
             <summary>Wie funktioniert die KI-Vorschau?</summary>
@@ -112,7 +117,7 @@
 
           <div class="ai-refine" id="ai-refine" hidden>
             <label for="ai-refine-text">Erklär noch etwas genauer, wie das Bild geändert werden soll</label>
-            <textarea id="ai-refine-text" maxlength="300" placeholder="z. B. Schrift größer, Motiv weiter nach links, wärmerer Farbton …"></textarea>
+            <textarea id="ai-refine-text" maxlength="250" placeholder="z. B. Schrift größer, Motiv weiter nach links, wärmerer Farbton …"></textarea>
             <button class="btn" id="ai-refine-submit" type="button">Anpassung erzeugen</button>
           </div>
         </section>
@@ -131,6 +136,7 @@
             <div class="ai-check-summary">
               <div><span>Dein Text</span><strong id="ai-check-text"></strong></div>
               <div><span>Hochgeladenes Bild</span><strong id="ai-check-upload"></strong></div>
+              <div><span>Deine Wünsche</span><strong id="ai-check-wish"></strong></div>
             </div>
 
             <p class="ai-check-warn" id="ai-check-warn" role="alert" hidden></p>
@@ -174,7 +180,7 @@
   <script src="assets/js/csv.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/products.js"></script>
-  <script src="assets/js/ai-preview.js"></script>
+  <script src="assets/js/ai-preview.js?v=20261221b"></script>
   <script src="assets/js/customizer.js"></script>
   <script src="assets/js/cart.js"></script>
   <script src="assets/js/nav.js"></script>
