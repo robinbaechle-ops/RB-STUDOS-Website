@@ -70,9 +70,16 @@ function renderGallery(images, aiEnabled) {
       main.src = src;
       thumbs.querySelectorAll(".gallery-thumb").forEach((t) => t.classList.remove("active"));
       btn.classList.add("active");
+      announceMotifChange();
     });
     thumbs.appendChild(btn);
   });
+}
+
+// Sagt ai-preview.js Bescheid, dass die Galerie geladen ist oder ein anderes
+// Motiv gewählt wurde, damit die dazu gespeicherte KI-Vorschau erscheint.
+function announceMotifChange() {
+  document.dispatchEvent(new Event("motifchange"));
 }
 
 // Liefert das aktuell in der Galerie ausgewählte Foto (Motiv), das die
@@ -297,7 +304,10 @@ async function initProductPage() {
   document.getElementById("qty").addEventListener("input", () => updatePriceDisplay(product));
 
   if (product.folder) {
-    loadProductGallery(product.folder).then((images) => renderGallery(images, product.aiEnabled));
+    loadProductGallery(product.folder).then((images) => {
+      renderGallery(images, product.aiEnabled);
+      announceMotifChange();
+    });
   }
 
   renderFields(product);

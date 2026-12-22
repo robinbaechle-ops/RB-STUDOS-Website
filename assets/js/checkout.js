@@ -36,6 +36,25 @@ function renderValues(product, item, list) {
   });
 }
 
+// KI-Vorschau im Warenkorb. Solange die Bestellung über das eigene
+// E-Mail-Programm läuft, kann das Bild nicht automatisch angehängt werden,
+// deshalb gibt es den Link zum Speichern.
+function renderAiPreview(product, item) {
+  const figure = document.createElement("figure");
+  figure.className = "cart-preview";
+  const img = document.createElement("img");
+  img.src = item.aiPreviewImage;
+  img.alt = `KI-Vorschau: ${product.name}`;
+  const caption = document.createElement("figcaption");
+  const save = document.createElement("a");
+  save.href = item.aiPreviewImage;
+  save.download = `KI-Vorschau-${product.id}.jpg`;
+  save.textContent = "Bild speichern";
+  caption.append("Deine KI-Vorschau · ", save);
+  figure.append(img, caption);
+  return figure;
+}
+
 function orderText(lines, totals, f) {
   const out = [];
   lines.forEach(({ product, item, price }, i) => {
@@ -43,6 +62,7 @@ function orderText(lines, totals, f) {
     out.push(`Menge: ${price.qty} × ${euro(price.unit)} = ${euro(price.total)}`);
     product.fields.filter((fl) => fl.type !== "image").forEach((fl) => out.push(`${fl.label}: ${item.values[fl.id] || "(leer)"}`));
     if (product.fields.some((fl) => fl.type === "image" && item.values[fl.id])) out.push("Foto: bitte als Anhang mitschicken");
+    if (item.aiPreviewImage) out.push("KI-Vorschau: bitte als Anhang mitschicken (in der Kasse über „Bild speichern“)");
     out.push("");
   });
   out.push(
@@ -102,7 +122,9 @@ function renderCart(products) {
       removeFromCart(item.key);
       renderCart(products);
     });
-    li.append(head, values, remove);
+    li.append(head);
+    if (item.aiPreviewImage) li.append(renderAiPreview(product, item));
+    li.append(values, remove);
     list.appendChild(li);
   });
 
