@@ -110,13 +110,26 @@ function paypalDone(form, capture, method = "PayPal") {
   const needsFiles = checkoutLines.some(({ product, item }) =>
     item.aiPreviewImage || product.fields.some((fl) => fl.type === "image" && item.values[fl.id]));
 
+  // Bestellbestätigung per Mail (über den Worker, prüft die Zahlung bei PayPal).
+  fetch("https://ai.studio-rb.net/order-confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      orderId: capture.id,
+      email: form.email.value,
+      name: `${form.firstName.value} ${form.lastName.value}`.trim(),
+      details: orderText(checkoutLines, checkoutTotals, form),
+    }),
+    keepalive: true,
+  }).catch(() => {});
+
   saveCart([]);
   const main = document.querySelector("main.checkout");
   main.innerHTML = "";
   const h = document.createElement("h1");
   h.textContent = "Danke für deine Bestellung!";
   const p = document.createElement("p");
-  p.textContent = `Deine Zahlung ist bei uns eingegangen (PayPal-Transaktion ${id}). Wir fertigen deine Bestellung in 3–5 Werktagen und melden uns per E-Mail.`;
+  p.textContent = `Deine Zahlung ist bei uns eingegangen (PayPal-Transaktion ${id}). Die Bestellbestätigung kommt in wenigen Minuten per E-Mail. Wir fertigen deine Bestellung in 3–5 Werktagen.`;
   main.append(h, p);
   const p2 = document.createElement("p");
   const a = document.createElement("a");

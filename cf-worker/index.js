@@ -378,6 +378,60 @@ async function handlePayPal(request, env, path) {
   }
 }
 
+// 6. "/order-confirm": Bestellbestätigung nach der Zahlung (§ 312f BGB).
+//    Prüft bei PayPal, dass die Bestellung wirklich bezahlt ist, schickt dem
+//    Kunden die Bestätigung mit Vertragsinhalt und Widerrufsbelehrung und
+//    Robin eine Kopie. Jede Bestellung nur einmal (KV AI_TMP).
+const WIDERRUF_TEXT = "Widerrufsrecht\n\nVerbraucher haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag, an dem Sie oder ein von Ihnen benannter Dritter, der nicht der Beförderer ist, die Waren in Besitz genommen haben bzw. hat. Haben Sie mehrere Waren im Rahmen einer einheitlichen Bestellung bestellt und werden diese getrennt geliefert, beginnt die Frist mit dem Tag, an dem Sie oder ein von Ihnen benannter Dritter, der nicht der Beförderer ist, die letzte Ware in Besitz genommen haben bzw. hat.\n\nUm Ihr Widerrufsrecht auszuüben, müssen Sie uns (Robin Bächle, Studio RB, Schwarzlandstraße 9, 79761 Waldshut-Tiengen, Telefon 0049 174 6475575, E-Mail bestellung@studio-rb.net) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.\n\nSie können Ihr Widerrufsrecht auch online unter studio-rb.net/widerruf.html ausüben. Wenn Sie diese Online-Funktion nutzen, werden wir Ihnen unverzüglich auf einem dauerhaften Datenträger (zum Beispiel per E-Mail) eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs übermitteln.\n\nZur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.\n\nFolgen des Widerrufs\n\nWenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.\n\nWir können die Rückzahlung verweigern, bis wir die Waren wieder zurückerhalten haben oder bis Sie den Nachweis erbracht haben, dass Sie die Waren zurückgesandt haben, je nachdem, welches der frühere Zeitpunkt ist.\n\nSie haben die Waren unverzüglich und in jedem Fall spätestens binnen vierzehn Tagen ab dem Tag, an dem Sie uns über den Widerruf dieses Vertrags unterrichten, an uns zurückzusenden oder zu übergeben. Die Frist ist gewahrt, wenn Sie die Waren vor Ablauf der Frist von vierzehn Tagen absenden. Sie tragen die unmittelbaren Kosten der Rücksendung der Waren.\n\nSie müssen für einen etwaigen Wertverlust der Waren nur aufkommen, wenn dieser Wertverlust auf einen zur Prüfung der Beschaffenheit, Eigenschaften und Funktionsweise der Waren nicht notwendigen Umgang mit ihnen zurückzuführen ist.\n\nAusschluss des Widerrufsrechts\n\nDas Widerrufsrecht besteht nicht bei Verträgen zur Lieferung von Waren, die nicht vorgefertigt sind und für deren Herstellung eine individuelle Auswahl oder Bestimmung durch den Verbraucher maßgeblich ist oder die eindeutig auf die persönlichen Bedürfnisse des Verbrauchers zugeschnitten sind (§ 312g Abs. 2 Nr. 1 BGB). Das betrifft Artikel, die wir mit Ihrem Text, Motiv oder Foto fertigen. Artikel ohne Personalisierung können Sie widerrufen.";
+
+async function handleOrderConfirm(request, env) {
+  const body = await readServiceRequest(request);
+  if (!body) return jsonResponse({ error: "Ungültige Anfrage." }, 400);
+  const id = typeof body.orderId === "string" ? body.orderId : "";
+  const email = lineField(body.email, 200);
+  const name = lineField(body.name, 100) || "";
+  // Links aus Kundenangaben entfernen, damit die Mail nicht für Spam taugt.
+  const details = typeof body.details === "string"
+    ? body.details.slice(0, 6000).replace(/\S*(:\/\/|www\.)\S*/gi, "[Link entfernt]")
+    : "";
+  if (!/^[A-Z0-9]{5,40}$/.test(id) || !email || !EMAIL_PATTERN.test(email)) {
+    return jsonResponse({ error: "Angaben fehlen oder sind ungültig." }, 400);
+  }
+  if (env.AI_TMP && (await env.AI_TMP.get(`confirm:${id}`))) return jsonResponse({ success: true, duplicate: true });
+
+  let order;
+  try {
+    const token = await paypalToken(env);
+    const res = await fetch(`${PAYPAL_API}/v2/checkout/orders/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+    order = res.ok ? await res.json() : null;
+  } catch {
+    order = null;
+  }
+  if (!order || order.status !== "COMPLETED") return jsonResponse({ error: "Zahlung nicht gefunden." }, 400);
+  const unit = order.purchase_units?.[0] || {};
+  const capture = unit.payments?.captures?.[0] || {};
+  const amount = `${(capture.amount?.value || unit.amount?.value || "").replace(".", ",")} €`;
+  const now = new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "long", timeStyle: "short" });
+
+  const summary = `Bestellnummer: ${id}\nDatum: ${now} Uhr\nBezahlt: ${amount} über PayPal (Transaktion ${capture.id || "-"})\n\n${details}`;
+  const customerText = `Hallo ${name || "und danke"},\n\nvielen Dank für deine Bestellung bei Studio RB. Deine Zahlung ist eingegangen, damit ist der Kaufvertrag geschlossen.\n\n${summary}\n\nWir fertigen deine Bestellung in 3–5 Werktagen und schicken dir die Sendungsnummer, sobald sie unterwegs ist. Bei Fragen antworte einfach auf diese Mail. Kundenservice, Sendungsverfolgung und Reklamation: https://studio-rb.net/service.html\n\nGemäß § 19 UStG wird keine Umsatzsteuer berechnet.\nEs gelten unsere AGB: https://studio-rb.net/agb.html\n\n----------\n${WIDERRUF_TEXT}\n\nMuster-Widerrufsformular und Online-Widerruf: https://studio-rb.net/widerruf.html\n----------\n\n${SIGNATURE}`;
+
+  const sent = await sendMail(env, {
+    to: [email],
+    reply_to: ORDER_EMAIL,
+    subject: `Deine Bestellung bei Studio RB (${id})`,
+    text: customerText,
+  });
+  await sendMail(env, {
+    to: [ORDER_EMAIL],
+    reply_to: email,
+    subject: `Neue Bestellung ${id} (${name || email})`,
+    text: `Neue bezahlte Bestellung über die Website\nKunde: ${name} <${email}>\nBestätigung an Kunden: ${sent ? "verschickt" : "FEHLGESCHLAGEN"}\n\n${summary}`,
+  });
+  if (sent && env.AI_TMP) await env.AI_TMP.put(`confirm:${id}`, "1", { expirationTtl: 60 * 60 * 24 * 30 });
+  return jsonResponse({ success: sent }, sent ? 200 : 502);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -394,6 +448,7 @@ export default {
     if (url.pathname === "/claim") return handleClaim(request, env);
     if (url.pathname === "/withdraw") return handleWithdraw(request, env);
     if (url.pathname === "/track") return handleTrack(request, env);
+    if (url.pathname === "/order-confirm") return handleOrderConfirm(request, env);
     return handleAiGenerate(request, env);
   },
 };
