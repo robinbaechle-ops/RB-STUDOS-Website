@@ -3,6 +3,9 @@
 // Leer = PayPal aus, die Kasse läuft weiter über „Bestellanfrage senden“.
 const PAYPAL_CLIENT_ID = "BAAPtJKCodQR7ynQ2mOYayGBcVO1BwthyusuP8YuxKWzUXlecH0NflXMOPKqI9MAAcbJuL6EiuFuWwmgZA";
 
+// Wir versenden nur innerhalb Deutschlands (siehe AGB § 7).
+const SHIP_COUNTRY = "DE";
+
 const money = (n) => n.toFixed(2);
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -67,7 +70,7 @@ function paypalOrder(form, express) {
         address_line_2: form.street2.value || undefined,
         postal_code: form.zip.value,
         admin_area_2: form.city.value,
-        country_code: { Deutschland: "DE", Österreich: "AT", Schweiz: "CH" }[form.country.value] || "DE",
+        country_code: SHIP_COUNTRY,
       },
     };
   }
@@ -197,6 +200,13 @@ async function initApplePay(paypal, form, fail) {
 
     session.onpaymentauthorized = async (event) => {
       const c = event.payment.shippingContact || {};
+      if (!pickup && c.countryCode && c.countryCode.toUpperCase() !== SHIP_COUNTRY) {
+        session.completePayment({
+          status: ApplePaySession.STATUS_FAILURE,
+          errors: [new ApplePayError("shippingContactInvalid", "countryCode", "Wir versenden nur innerhalb Deutschlands.")],
+        });
+        return;
+      }
       try {
         if (!pickup && c.addressLines) {
           unit.shipping = {
@@ -206,7 +216,7 @@ async function initApplePay(paypal, form, fail) {
               address_line_2: c.addressLines[1] || undefined,
               postal_code: c.postalCode || "",
               admin_area_2: c.locality || "",
-              country_code: (c.countryCode || "DE").toUpperCase(),
+              country_code: SHIP_COUNTRY,
             },
           };
         }
@@ -253,11 +263,25 @@ async function initPayPal() {
     error.textContent = "Die Zahlung hat nicht geklappt. Bitte versuch es noch einmal oder schreib uns an " + ORDER_EMAIL + ".";
   };
 
+  // Vor dem Abbuchen das Lieferland prüfen: bei Express kommt die Adresse aus
+  // dem PayPal-Konto und kann im Ausland liegen. Ohne capture fließt kein Geld.
+  const approve = async (data, actions) => {
+    const order = await actions.order.get();
+    const country = order.purchase_units?.[0]?.shipping?.address?.country_code;
+    if (!isPickup() && country && country !== SHIP_COUNTRY) {
+      error.hidden = false;
+      error.textContent = "Wir versenden nur innerhalb Deutschlands. Es wurde nichts abgebucht. Bitte wähle bei PayPal eine deutsche Lieferadresse oder hol deine Bestellung selbst ab.";
+      error.scrollIntoView({ block: "center" });
+      return;
+    }
+    paypalDone(form, await actions.order.capture());
+  };
+
   // Express: ohne Formular, Adresse aus PayPal.
   paypal.Buttons({
     style,
     createOrder: (data, actions) => actions.order.create(paypalOrder(form, true)),
-    onApprove: (data, actions) => actions.order.capture().then((c) => paypalDone(form, c)),
+    onApprove: approve,
     onError: fail,
   }).render("#paypal-express");
 
@@ -275,7 +299,7 @@ async function initPayPal() {
       return actions.resolve();
     },
     createOrder: (data, actions) => actions.order.create(paypalOrder(form, false)),
-    onApprove: (data, actions) => actions.order.capture().then((c) => paypalDone(form, c)),
+    onApprove: approve,
     onError: fail,
   }).render("#paypal-form");
 
