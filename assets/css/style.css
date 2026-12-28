@@ -1408,7 +1408,8 @@ main.page .svc-note { font-size: .85rem; }
 .svc-confirm:focus { outline: none; }
 .svc-confirm .actions { flex-wrap: wrap; }
 #wd-summary { white-space: pre-line; overflow-wrap: anywhere; }
-.svc-maker { margin-top: 24px; }
+.svc-maker { margin-top: 16px; }
+.svc-label { display: block; width: 100%; max-width: 440px; height: auto; margin-top: 12px; border-radius: 8px; }
 @media (max-width: 600px) {
   .svc-tiles { grid-template-columns: 1fr; }
   .svc-track { flex-direction: column; align-items: stretch; }
