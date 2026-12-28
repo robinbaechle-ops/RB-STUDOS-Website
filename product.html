@@ -6,7 +6,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo/rb-studio-favicon.svg">
   <title>Produkt individualisieren</title>
   <script src="assets/js/theme.js?v=20261220b"></script>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261228d">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261228f">
 </head>
 <body>
   <header class="site-header">
@@ -51,7 +51,7 @@
     <div class="product-layout" id="product-layout">
       <div class="media-column">
         <section class="gallery" id="product-gallery" hidden>
-          <img class="gallery-main" id="gallery-main" alt="">
+          <img class="gallery-main" id="gallery-main" data-zoom="gallery-thumbs" alt="">
           <div class="gallery-thumbs" id="gallery-thumbs"></div>
           <p class="gallery-hint" id="gallery-hint" hidden>Wähle oben ein Motiv als Ausgangspunkt — die KI-Vorschau nutzt genau das ausgewählte Foto als Grundlage.</p>
         </section>
@@ -70,7 +70,7 @@
               </div>
             </div>
           </div>
-          <img id="ai-result-img" alt="KI-generierte Vorschau" hidden>
+          <img id="ai-result-img" data-zoom alt="KI-generierte Vorschau" hidden>
           <p class="preview-caption" id="preview-caption" hidden>KI-generierte Vorschau deines Motivs. Für die endgültige Datei wird daraus automatisch die Gravurdatei erzeugt.</p>
         </section>
       </div>
@@ -192,6 +192,7 @@
   <script src="assets/js/csv.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/products.js"></script>
+  <script src="assets/js/lightbox.js?v=20261228a"></script>
   <script src="assets/js/ai-preview.js?v=20261221b"></script>
   <script src="assets/js/customizer.js"></script>
   <script src="assets/js/cart.js"></script>
