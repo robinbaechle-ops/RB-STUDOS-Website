@@ -9,7 +9,7 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 function loadPayPalSdk() {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(PAYPAL_CLIENT_ID)}&currency=EUR&intent=capture&locale=de_DE&components=buttons&disable-funding=venmo`;
+    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(PAYPAL_CLIENT_ID)}&currency=EUR&intent=capture&locale=de_DE&components=buttons,applepay&disable-funding=venmo`;
     s.onload = () => resolve(window.paypal);
     s.onerror = reject;
     document.head.appendChild(s);
@@ -83,7 +83,7 @@ function paypalOrder(form, express) {
   };
 }
 
-function paypalDone(form, capture) {
+function paypalDone(form, capture, method = "PayPal") {
   const id = capture.purchase_units?.[0]?.payments?.captures?.[0]?.id || capture.id;
   const payer = capture.payer || {};
   const ship = capture.purchase_units?.[0]?.shipping;
@@ -101,7 +101,7 @@ function paypalDone(form, capture) {
   }
   form.payment.value = "PayPal";
 
-  const body = `Bezahlt mit PayPal, Transaktion ${id}\n\n${orderText(checkoutLines, checkoutTotals, form)}`;
+  const body = `Bezahlt mit ${method}, Transaktion ${id}\n\n${orderText(checkoutLines, checkoutTotals, form)}`;
   const subject = `Bestellung ${id} (${form.lastName.value || "PayPal"})`;
   const mailto = `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const needsFiles = checkoutLines.some(({ product, item }) =>
@@ -128,6 +128,108 @@ function paypalDone(form, capture) {
     : "Damit wir alle Angaben sicher haben, schick uns bitte noch kurz diese Mail. Sie ist schon fertig ausgefüllt.";
   main.append(p2, hint);
   window.scrollTo(0, 0);
+}
+
+const PAYPAL_SERVER = "https://ai.studio-rb.net/paypal";
+// Erst auf true, wenn der Worker mit PAYPAL_CLIENT_SECRET läuft und die
+// Domain bei PayPal registriert ist.
+const APPLE_PAY_READY = false;
+
+async function paypalServer(path, body) {
+  const res = await fetch(`${PAYPAL_SERVER}/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.message || `Fehler ${res.status}`);
+  return data;
+}
+
+// Apple Pay (nur Safari auf Apple-Geräten). Name, E-Mail und Adresse kommen
+// aus Apple Wallet; die Bestellung legt der Worker bei PayPal an.
+async function initApplePay(paypal, form, fail) {
+  if (!APPLE_PAY_READY || !window.ApplePaySession || !ApplePaySession.canMakePayments() || !paypal.Applepay) return;
+  const applepay = paypal.Applepay();
+  let config;
+  try {
+    config = await applepay.config();
+  } catch (e) {
+    return;
+  }
+  if (!config.isEligible) return;
+
+  const box = document.getElementById("applepay-express");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "applepay-btn";
+  btn.setAttribute("aria-label", "Mit Apple Pay bezahlen");
+  box.append(btn);
+  document.body.classList.add("applepay-live");
+
+  btn.addEventListener("click", () => {
+    const pickup = isPickup();
+    const order = paypalOrder(form, true);
+    const unit = order.purchase_units[0];
+    const request = {
+      countryCode: config.countryCode,
+      merchantCapabilities: config.merchantCapabilities,
+      supportedNetworks: config.supportedNetworks,
+      currencyCode: "EUR",
+      requiredBillingContactFields: ["postalAddress"],
+      requiredShippingContactFields: pickup ? ["name", "email"] : ["name", "email", "postalAddress"],
+      lineItems: [
+        { label: "Artikel", amount: unit.amount.breakdown.item_total.value },
+        { label: pickup ? "Abholung" : "Versand", amount: unit.amount.breakdown.shipping.value },
+      ],
+      total: { label: "Studio RB", amount: unit.amount.value, type: "final" },
+    };
+    const session = new ApplePaySession(4, request);
+
+    session.onvalidatemerchant = (event) => {
+      applepay.validateMerchant({ validationUrl: event.validationURL, displayName: "Studio RB" })
+        .then((v) => session.completeMerchantValidation(v.merchantSession))
+        .catch(() => session.abort());
+    };
+
+    session.onpaymentauthorized = async (event) => {
+      const c = event.payment.shippingContact || {};
+      try {
+        if (!pickup && c.addressLines) {
+          unit.shipping = {
+            name: { full_name: `${c.givenName || ""} ${c.familyName || ""}`.trim() },
+            address: {
+              address_line_1: c.addressLines[0] || "",
+              address_line_2: c.addressLines[1] || undefined,
+              postal_code: c.postalCode || "",
+              admin_area_2: c.locality || "",
+              country_code: (c.countryCode || "DE").toUpperCase(),
+            },
+          };
+        }
+        const created = await paypalServer("order", { purchase_units: [unit] });
+        await applepay.confirmOrder({ orderId: created.id, token: event.payment.token, billingContact: event.payment.billingContact });
+        const capture = await paypalServer("capture", { id: created.id });
+        session.completePayment(ApplePaySession.STATUS_SUCCESS);
+        if (c.emailAddress && !form.email.value) form.email.value = c.emailAddress;
+        if (c.familyName && !form.lastName.value) {
+          form.firstName.value = c.givenName || "";
+          form.lastName.value = c.familyName;
+        }
+        if (c.addressLines && !form.street.value) {
+          form.street.value = c.addressLines[0] || "";
+          form.street2.value = c.addressLines[1] || "";
+          form.zip.value = c.postalCode || "";
+          form.city.value = c.locality || "";
+        }
+        paypalDone(form, capture, "Apple Pay");
+      } catch (e) {
+        session.completePayment(ApplePaySession.STATUS_FAILURE);
+        fail();
+      }
+    };
+    session.begin();
+  });
 }
 
 async function initPayPal() {
@@ -173,6 +275,8 @@ async function initPayPal() {
     onApprove: (data, actions) => actions.order.capture().then((c) => paypalDone(form, c)),
     onError: fail,
   }).render("#paypal-form");
+
+  initApplePay(paypal, form, fail);
 }
 
 document.addEventListener("DOMContentLoaded", initPayPal);
