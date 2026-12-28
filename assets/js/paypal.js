@@ -1,7 +1,7 @@
 // PayPal-Zahlung in der Kasse. Die Client-ID ist öffentlich (sie steht in
 // jedem PayPal-Button im Netz); das Secret gehört NIE in diese Datei.
 // Leer = PayPal aus, die Kasse läuft weiter über „Bestellanfrage senden“.
-const PAYPAL_CLIENT_ID = "";
+const PAYPAL_CLIENT_ID = "BAAPtJKCodQR7ynQ2mOYayGBcVO1BwthyusuP8YuxKWzUXlecH0NflXMOPKqI9MAAcbJuL6EiuFuWwmgZA";
 
 const money = (n) => n.toFixed(2);
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
