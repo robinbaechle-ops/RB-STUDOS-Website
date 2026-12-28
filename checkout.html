@@ -6,7 +6,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo/rb-studio-favicon.svg">
   <title>Kasse — Studio RB</title>
   <script src="assets/js/theme.js?v=20261220b"></script>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261222a">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261228a">
 </head>
 <body>
   <header class="site-header">
@@ -51,12 +51,15 @@
       <form class="co-form" id="checkout-form" novalidate>
         <section class="co-card">
           <h2>Express-Kasse</h2>
-          <p class="co-muted">Bald kannst du hier direkt mit Apple Pay oder PayPal bezahlen. Name und Lieferadresse kommen dann automatisch aus deinem Konto.</p>
-          <div class="co-row">
+          <p class="co-muted pp-off">Bald kannst du hier direkt mit Apple Pay oder PayPal bezahlen. Name und Lieferadresse kommen dann automatisch aus deinem Konto.</p>
+          <p class="co-muted pp-on">Direkt mit PayPal bezahlen. Name und Lieferadresse kommen automatisch aus deinem PayPal-Konto.</p>
+          <div class="co-row pp-off">
             <button class="co-pay co-apple" type="button" disabled>Apple Pay</button>
             <button class="co-pay co-paypal" type="button" disabled>PayPal</button>
           </div>
-          <p class="co-muted co-small">Noch nicht freigeschaltet. Bis dahin: Formular unten ausfüllen, du bekommst den Zahlungslink per E-Mail.</p>
+          <div id="paypal-express" class="pp-on"></div>
+          <p class="co-muted co-small pp-off">Noch nicht freigeschaltet. Bis dahin: Formular unten ausfüllen, du bekommst den Zahlungslink per E-Mail.</p>
+          <p class="co-muted co-small pp-on">Apple Pay folgt in Kürze.</p>
         </section>
 
         <p class="co-divider"><span>Als Gast fortfahren</span></p>
@@ -97,15 +100,16 @@
           <h2><span class="co-num">3</span>Zahlungsart</h2>
           <div class="co-row">
             <label class="co-option"><input type="radio" name="payment" value="PayPal" checked><span><strong>PayPal</strong><br><small>Konto, Lastschrift oder Karte über PayPal</small></span></label>
-            <label class="co-option"><input type="radio" name="payment" value="Apple Pay"><span><strong>Apple Pay</strong><br><small>Mit Face ID oder Touch ID</small></span></label>
+            <label class="co-option pp-off"><input type="radio" name="payment" value="Apple Pay"><span><strong>Apple Pay</strong><br><small>Mit Face ID oder Touch ID</small></span></label>
           </div>
         </section>
 
         <label class="co-check"><input type="checkbox" name="newsletter">Ja, schickt mir den Studio RB Newsletter mit neuen Vorlagen und Aktionen. Abmeldung jederzeit möglich.</label>
         <p class="co-muted co-small">Es gelten unsere <a href="agb.html">AGB</a> und die <a href="datenschutz.html">Datenschutzerklärung</a>. Personalisierte Artikel sind vom Widerrufsrecht ausgeschlossen, weil sie nach deinen Angaben gefertigt werden.</p>
         <p class="co-error" id="form-error" hidden>Bitte fülle alle Pflichtfelder aus.</p>
-        <button class="btn primary co-submit" type="submit">Bestellanfrage senden</button>
-        <p class="co-muted co-small co-center">Dein E-Mail-Programm öffnet sich mit allen Angaben. Erst wenn du die Mail abschickst, ist die Anfrage bei uns. Den Zahlungslink bekommst du dann per E-Mail.</p>
+        <div id="paypal-form" class="pp-on"></div>
+        <button class="btn primary co-submit pp-off" type="submit">Bestellanfrage senden</button>
+        <p class="co-muted co-small co-center pp-off">Dein E-Mail-Programm öffnet sich mit allen Angaben. Erst wenn du die Mail abschickst, ist die Anfrage bei uns. Den Zahlungslink bekommst du dann per E-Mail.</p>
         <p class="co-status" id="form-status" role="status" hidden></p>
       </form>
 
@@ -139,7 +143,8 @@
   <script src="assets/js/csv.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/products.js"></script>
-  <script src="assets/js/checkout.js?v=20261222b"></script>
+  <script src="assets/js/checkout.js?v=20261228a"></script>
+  <script src="assets/js/paypal.js?v=20261228a"></script>
   <script src="assets/js/cart.js"></script>
   <script src="assets/js/nav.js"></script>
 </body>
