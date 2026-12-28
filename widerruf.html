@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/logo/rb-studio-favicon.svg">
+  <title>Vertrag widerrufen — Studio RB</title>
+  <script src="assets/js/theme.js?v=20261220b"></script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261228d">
+</head>
+<body>
+  <header class="site-header">
+    <button class="menu-toggle" id="menu-toggle" aria-label="Menü öffnen" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="site-nav nav-left">
+      <a href="index.html">Start</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Kontakt</a>
+    </nav>
+    <div class="brand-block">
+      <a class="brand" href="index.html">
+        <img class="brand-logo" src="assets/logo/rb-studio-logo.svg" alt="Studio RB">
+      </a>
+    </div>
+    <nav class="site-nav nav-right">
+      <a href="laser.html">Laser</a>
+      <a href="3d-druck.html">3D Druck</a>
+      <a href="impressum.html">Impressum</a>
+    </nav>
+    <nav class="mobile-nav" id="mobile-nav" hidden>
+      <a href="index.html">Start</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Kontakt</a>
+      <a href="service.html">Hilfe &amp; Reklamation</a>
+      <a href="laser.html">Laser</a>
+      <a href="3d-druck.html">3D Druck</a>
+      <a href="impressum.html">Impressum</a>
+    </nav>
+    <a class="cart-link" href="checkout.html" aria-label="Warenkorb">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.6 10.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8z"/><path d="M8 9l4-6 4 6"/><path d="M9.5 13v4M14.5 13v4"/></svg>
+      <span class="cart-badge" hidden>0</span>
+    </a>
+  </header>
+
+  <main class="page">
+    <h1>Vertrag widerrufen</h1>
+    <p>Hier findest du das Formular für den Widerruf und die Widerrufsbelehrung. Ist dein Artikel beschädigt oder fehlerhaft, nutze bitte die <a href="service.html#reklamation">Reklamation</a>. Die geht auch bei personalisierten Stücken.</p>
+
+    <h2 id="formular">Widerruf online erklären</h2>
+    <form class="contact-form" id="wd-form" novalidate>
+      <div id="wd-step1">
+        <div class="field">
+          <label for="wd-name">Name</label>
+          <input type="text" id="wd-name" name="name" autocomplete="name" maxlength="100" required>
+        </div>
+        <div class="field">
+          <label for="wd-order">Welche Bestellung?</label>
+          <input type="text" id="wd-order" name="order" maxlength="300" required aria-describedby="wd-order-hint">
+          <span class="hint" id="wd-order-hint">Bestellnummer, PayPal-Transaktion oder Artikel mit Bestelldatum. Willst du nur einen Teil widerrufen, nenne die Artikel.</span>
+        </div>
+        <div class="field">
+          <label for="wd-email">E-Mail für die Eingangsbestätigung</label>
+          <input type="email" id="wd-email" name="email" autocomplete="email" maxlength="200" required>
+        </div>
+        <div class="actions"><button class="btn primary" type="submit">Weiter</button></div>
+      </div>
+      <div class="svc-confirm" id="wd-step2" tabindex="-1" hidden>
+        <p><strong>Bitte prüfe deine Angaben:</strong></p>
+        <p id="wd-summary"></p>
+        <div class="actions">
+          <button class="btn primary" type="button" id="wd-confirm">Widerruf bestätigen</button>
+          <button class="btn" type="button" id="wd-back">Zurück</button>
+        </div>
+      </div>
+      <p class="form-status" id="wd-status" role="status" hidden></p>
+    </form>
+
+    <h2 id="belehrung">Widerrufsbelehrung</h2>
+    <h3>Widerrufsrecht</h3>
+    <p>Verbraucher haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag, an dem Sie oder ein von Ihnen benannter Dritter, der nicht der Beförderer ist, die Waren in Besitz genommen haben bzw. hat. Haben Sie mehrere Waren im Rahmen einer einheitlichen Bestellung bestellt und werden diese getrennt geliefert, beginnt die Frist mit dem Tag, an dem Sie oder ein von Ihnen benannter Dritter, der nicht der Beförderer ist, die letzte Ware in Besitz genommen haben bzw. hat.</p>
+    <p>Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Robin Bächle, Studio RB, Schwarzlandstraße 9, 79761 Waldshut-Tiengen, Telefon 0049 174 6475575, E-Mail <a href="mailto:bestellung@studio-rb.net">bestellung@studio-rb.net</a>) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.</p>
+    <p>Sie können Ihr Widerrufsrecht auch online unter <a href="#formular">studio-rb.net/widerruf.html</a> ausüben. Wenn Sie diese Online-Funktion nutzen, werden wir Ihnen unverzüglich auf einem dauerhaften Datenträger (zum Beispiel per E-Mail) eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs übermitteln.</p>
+    <p>Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+    <h3>Folgen des Widerrufs</h3>
+    <p>Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.</p>
+    <p>Wir können die Rückzahlung verweigern, bis wir die Waren wieder zurückerhalten haben oder bis Sie den Nachweis erbracht haben, dass Sie die Waren zurückgesandt haben, je nachdem, welches der frühere Zeitpunkt ist.</p>
+    <p>Sie haben die Waren unverzüglich und in jedem Fall spätestens binnen vierzehn Tagen ab dem Tag, an dem Sie uns über den Widerruf dieses Vertrags unterrichten, an uns zurückzusenden oder zu übergeben. Die Frist ist gewahrt, wenn Sie die Waren vor Ablauf der Frist von vierzehn Tagen absenden. Sie tragen die unmittelbaren Kosten der Rücksendung der Waren.</p>
+    <p>Sie müssen für einen etwaigen Wertverlust der Waren nur aufkommen, wenn dieser Wertverlust auf einen zur Prüfung der Beschaffenheit, Eigenschaften und Funktionsweise der Waren nicht notwendigen Umgang mit ihnen zurückzuführen ist.</p>
+    <h3>Ausschluss des Widerrufsrechts</h3>
+    <p>Das Widerrufsrecht besteht nicht bei Verträgen zur Lieferung von Waren, die nicht vorgefertigt sind und für deren Herstellung eine individuelle Auswahl oder Bestimmung durch den Verbraucher maßgeblich ist oder die eindeutig auf die persönlichen Bedürfnisse des Verbrauchers zugeschnitten sind (§ 312g Abs. 2 Nr. 1 BGB). Das betrifft Artikel, die wir mit Ihrem Text, Motiv oder Foto fertigen. Artikel ohne Personalisierung können Sie widerrufen.</p>
+
+    <h2 id="muster">Muster-Widerrufsformular</h2>
+    <p>Wenn Sie den Vertrag widerrufen wollen, können Sie auch dieses Formular ausfüllen und zurücksenden.</p>
+    <div class="svc-template">
+      <p>An Robin Bächle, Studio RB, Schwarzlandstraße 9, 79761 Waldshut-Tiengen, bestellung@studio-rb.net:</p>
+      <p>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*):</p>
+      <p>Bestellt am (*) / erhalten am (*):</p>
+      <p>Name des/der Verbraucher(s):</p>
+      <p>Anschrift des/der Verbraucher(s):</p>
+      <p>Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier):</p>
+      <p>Datum:</p>
+      <p>(*) Unzutreffendes streichen.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; <span id="copyright-year"></span> Studio RB. Alle Rechte vorbehalten.</p>
+    <p class="footer-note">Preise ohne Versand</p>
+    <a href="impressum.html">Impressum</a>
+    <a href="agb.html">AGB</a>
+    <a href="datenschutz.html">Datenschutz</a>
+    <a href="service.html">Hilfe &amp; Reklamation</a>
+    <a href="widerruf.html" aria-current="page">Vertrag widerrufen</a>
+  </footer>
+
+  <script src="assets/js/service.js?v=20261228b"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/nav.js"></script>
+</body>
+</html>

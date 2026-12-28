@@ -36,6 +36,25 @@ function renderValues(product, item, list) {
   });
 }
 
+// KI-Vorschau im Warenkorb. Solange die Bestellung über das eigene
+// E-Mail-Programm läuft, kann das Bild nicht automatisch angehängt werden,
+// deshalb gibt es den Link zum Speichern.
+function renderAiPreview(product, item) {
+  const figure = document.createElement("figure");
+  figure.className = "cart-preview";
+  const img = document.createElement("img");
+  img.src = item.aiPreviewImage;
+  img.alt = `KI-Vorschau: ${product.name}`;
+  const caption = document.createElement("figcaption");
+  const save = document.createElement("a");
+  save.href = item.aiPreviewImage;
+  save.download = `KI-Vorschau-${product.id}.jpg`;
+  save.textContent = "Bild speichern";
+  caption.append("Deine KI-Vorschau · ", save);
+  figure.append(img, caption);
+  return figure;
+}
+
 function orderText(lines, totals, f) {
   const out = [];
   lines.forEach(({ product, item, price }, i) => {
@@ -43,6 +62,7 @@ function orderText(lines, totals, f) {
     out.push(`Menge: ${price.qty} × ${euro(price.unit)} = ${euro(price.total)}`);
     product.fields.filter((fl) => fl.type !== "image").forEach((fl) => out.push(`${fl.label}: ${item.values[fl.id] || "(leer)"}`));
     if (product.fields.some((fl) => fl.type === "image" && item.values[fl.id])) out.push("Foto: bitte als Anhang mitschicken");
+    if (item.aiPreviewImage) out.push("KI-Vorschau: bitte als Anhang mitschicken (in der Kasse über „Bild speichern“)");
     out.push("");
   });
   out.push(
@@ -50,13 +70,10 @@ function orderText(lines, totals, f) {
     `Versand: ${euro(totals.ship)}`,
     `Gesamt: ${euro(totals.total)}`,
     `Zahlungsart: ${f.payment.value}`,
+    `Lieferung: ${f.delivery.value === "Abholung" ? "Abholung in 79761 Waldshut-Tiengen" : "Versand mit DHL"}`,
     "",
     `${f.firstName.value} ${f.lastName.value}`,
-    f.company.value,
-    f.street.value,
-    f.street2.value,
-    `${f.zip.value} ${f.city.value}`,
-    f.country.value,
+    ...(f.delivery.value === "Abholung" ? [] : [f.company.value, f.street.value, f.street2.value, `${f.zip.value} ${f.city.value}`, f.country.value]),
     f.email.value,
     f.phone.value,
     "",
@@ -102,19 +119,47 @@ function renderCart(products) {
       removeFromCart(item.key);
       renderCart(products);
     });
-    li.append(head, values, remove);
+    li.append(head);
+    if (item.aiPreviewImage) li.append(renderAiPreview(product, item));
+    li.append(values, remove);
     list.appendChild(li);
   });
 
   const sub = checkoutLines.reduce((s, l) => s + l.price.total, 0);
-  const ship = sub >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
-  checkoutTotals = { sub, ship, total: sub + ship };
+  checkoutTotals = { sub, ship: 0, total: sub };
+  updateDelivery();
+}
+
+function isPickup() {
+  const form = document.getElementById("checkout-form");
+  return form.delivery && form.delivery.value === "Abholung";
+}
+
+// Versand oder Abholung: Versandkosten, Hinweis und Pflichtfelder der Adresse anpassen.
+function updateDelivery() {
+  if (!checkoutTotals) return;
+  const pickup = isPickup();
+  const { sub } = checkoutTotals;
+  const ship = pickup || sub >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
+  checkoutTotals.ship = ship;
+  checkoutTotals.total = sub + ship;
+
+  const address = document.getElementById("address-fields");
+  address.hidden = pickup;
+  address.querySelectorAll("input").forEach((el) => {
+    if (pickup && el.required) { el.dataset.required = "1"; el.required = false; }
+    if (!pickup && el.dataset.required) el.required = true;
+  });
+
+  document.getElementById("ship-label").textContent = pickup ? "Abholung" : "Versand DHL";
   document.getElementById("sum-sub").textContent = euro(sub);
   document.getElementById("sum-ship").textContent = ship ? euro(ship) : "kostenlos";
   document.getElementById("sum-total").textContent = euro(checkoutTotals.total);
-  document.getElementById("free-hint").textContent = ship
-    ? `Ab ${FREE_SHIPPING_FROM} € versandkostenfrei: dir fehlen noch ${euro(FREE_SHIPPING_FROM - sub)}`
-    : "Versandkostenfrei";
+  document.getElementById("free-hint").textContent = pickup
+    ? "Abholung in 79761 Waldshut-Tiengen, oberhalb der Schwarzlandstraße 9"
+    : ship
+      ? `Ab ${FREE_SHIPPING_FROM} € versandkostenfrei: dir fehlen noch ${euro(FREE_SHIPPING_FROM - sub)}`
+      : "Versandkostenfrei";
 }
 
 async function initCheckout() {
@@ -125,6 +170,7 @@ async function initCheckout() {
   });
 
   const form = document.getElementById("checkout-form");
+  form.querySelectorAll('input[name="delivery"]').forEach((r) => r.addEventListener("change", updateDelivery));
   form.addEventListener("submit", (evt) => {
     evt.preventDefault();
     const error = document.getElementById("form-error");

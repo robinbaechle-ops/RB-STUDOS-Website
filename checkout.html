@@ -6,7 +6,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo/rb-studio-favicon.svg">
   <title>Kasse — Studio RB</title>
   <script src="assets/js/theme.js?v=20261220b"></script>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261220b">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261228d">
 </head>
 <body>
   <header class="site-header">
@@ -32,6 +32,7 @@
       <a href="index.html">Start</a>
       <a href="about.html">About</a>
       <a href="contact.html">Kontakt</a>
+      <a href="service.html">Hilfe &amp; Reklamation</a>
       <a href="laser.html">Laser</a>
       <a href="3d-druck.html">3D Druck</a>
       <a href="impressum.html">Impressum</a>
@@ -51,12 +52,16 @@
       <form class="co-form" id="checkout-form" novalidate>
         <section class="co-card">
           <h2>Express-Kasse</h2>
-          <p class="co-muted">Bald kannst du hier direkt mit Apple Pay oder PayPal bezahlen. Name und Lieferadresse kommen dann automatisch aus deinem Konto.</p>
-          <div class="co-row">
+          <p class="co-muted pp-off">Bald kannst du hier direkt mit Apple Pay oder PayPal bezahlen. Name und Lieferadresse kommen dann automatisch aus deinem Konto.</p>
+          <p class="co-muted pp-on">Direkt mit PayPal bezahlen. Name und Lieferadresse kommen automatisch aus deinem PayPal-Konto.</p>
+          <div class="co-row pp-off">
             <button class="co-pay co-apple" type="button" disabled>Apple Pay</button>
             <button class="co-pay co-paypal" type="button" disabled>PayPal</button>
           </div>
-          <p class="co-muted co-small">Noch nicht freigeschaltet. Bis dahin: Formular unten ausfüllen, du bekommst den Zahlungslink per E-Mail.</p>
+          <div id="applepay-express" class="pp-on"></div>
+          <div id="paypal-express" class="pp-on"></div>
+          <p class="co-muted co-small pp-off">Noch nicht freigeschaltet. Bis dahin: Formular unten ausfüllen, du bekommst den Zahlungslink per E-Mail.</p>
+          <p class="co-muted co-small pp-on ap-hint">Apple Pay erscheint automatisch in Safari auf iPhone, iPad und Mac.</p>
         </section>
 
         <p class="co-divider"><span>Als Gast fortfahren</span></p>
@@ -70,11 +75,16 @@
         </section>
 
         <section class="co-section">
-          <h2><span class="co-num">2</span>Lieferadresse</h2>
+          <h2><span class="co-num">2</span>Lieferung</h2>
+          <div class="co-row">
+            <label class="co-option"><input type="radio" name="delivery" value="Versand" checked><span><strong>Versand mit DHL</strong><br><small>4,49 €, ab 50 € kostenlos</small></span></label>
+            <label class="co-option"><input type="radio" name="delivery" value="Abholung"><span><strong>Selbst abholen</strong><br><small>Kostenlos in 79761 Waldshut-Tiengen, oberhalb der Schwarzlandstraße 9. Den Termin stimmen wir per E-Mail ab.</small></span></label>
+          </div>
           <div class="co-row">
             <label class="co-field">Vorname<input name="firstName" autocomplete="given-name" required></label>
             <label class="co-field">Nachname<input name="lastName" autocomplete="family-name" required></label>
           </div>
+          <div class="co-section" id="address-fields">
           <label class="co-field">Firma (optional)<input name="company" autocomplete="organization"></label>
           <div class="co-row">
             <label class="co-field co-grow">Straße und Hausnummer<input name="street" autocomplete="address-line1" required></label>
@@ -85,21 +95,27 @@
             <label class="co-field">Ort<input name="city" autocomplete="address-level2" required></label>
             <label class="co-field">Land<select name="country" autocomplete="country-name"><option>Deutschland</option><option>Österreich</option><option>Schweiz</option></select></label>
           </div>
+          </div>
         </section>
 
         <section class="co-section">
           <h2><span class="co-num">3</span>Zahlungsart</h2>
           <div class="co-row">
             <label class="co-option"><input type="radio" name="payment" value="PayPal" checked><span><strong>PayPal</strong><br><small>Konto, Lastschrift oder Karte über PayPal</small></span></label>
-            <label class="co-option"><input type="radio" name="payment" value="Apple Pay"><span><strong>Apple Pay</strong><br><small>Mit Face ID oder Touch ID</small></span></label>
+            <label class="co-option pp-off"><input type="radio" name="payment" value="Apple Pay"><span><strong>Apple Pay</strong><br><small>Mit Face ID oder Touch ID</small></span></label>
           </div>
         </section>
 
         <label class="co-check"><input type="checkbox" name="newsletter">Ja, schickt mir den Studio RB Newsletter mit neuen Vorlagen und Aktionen. Abmeldung jederzeit möglich.</label>
-        <p class="co-muted co-small">Es gelten unsere <a href="agb.html">AGB</a> und die <a href="datenschutz.html">Datenschutzerklärung</a>. Personalisierte Artikel sind vom Widerrufsrecht ausgeschlossen, weil sie nach deinen Angaben gefertigt werden.</p>
+        <p class="co-muted co-small">Es gelten unsere <a href="agb.html">AGB</a> und die <a href="datenschutz.html">Datenschutzerklärung</a>. Artikel, die wir mit deinem Text, Motiv oder Foto fertigen, sind vom Widerruf ausgeschlossen. Für alle anderen gilt das 14-tägige <a href="widerruf.html#belehrung">Widerrufsrecht</a>. Fragen zu Versand oder Reklamation? <a href="service.html">Hilfe zur Bestellung</a></p>
+        <details class="ai-hint svc-maker">
+          <summary>Gesetzliche Gewährleistung: mindestens zwei Jahre</summary>
+          <a href="assets/legal/eu-gewaehrleistung-de.jpg" target="_blank" rel="noopener"><img class="svc-label" src="assets/legal/eu-gewaehrleistung-de.jpg" width="880" height="1199" loading="lazy" alt="EU-Hinweis zur gesetzlichen Gewährleistung: mindestens zwei Jahre, bei Mängeln kostenlose Nachbesserung oder Ersatzlieferung, in bestimmten Fällen Preisminderung oder Erstattung."></a>
+        </details>
         <p class="co-error" id="form-error" hidden>Bitte fülle alle Pflichtfelder aus.</p>
-        <button class="btn primary co-submit" type="submit">Bestellanfrage senden</button>
-        <p class="co-muted co-small co-center">Dein E-Mail-Programm öffnet sich mit allen Angaben. Erst wenn du die Mail abschickst, ist die Anfrage bei uns. Den Zahlungslink bekommst du dann per E-Mail.</p>
+        <div id="paypal-form" class="pp-on"></div>
+        <button class="btn primary co-submit pp-off" type="submit">Bestellanfrage senden</button>
+        <p class="co-muted co-small co-center pp-off">Dein E-Mail-Programm öffnet sich mit allen Angaben. Erst wenn du die Mail abschickst, ist die Anfrage bei uns. Den Zahlungslink bekommst du dann per E-Mail.</p>
         <p class="co-status" id="form-status" role="status" hidden></p>
       </form>
 
@@ -109,7 +125,7 @@
         <p class="co-small"><a href="laser.html">Weitere Artikel hinzufügen</a></p>
         <dl class="co-lines">
           <div><dt>Zwischensumme</dt><dd id="sum-sub"></dd></div>
-          <div><dt>Versand DHL</dt><dd id="sum-ship"></dd></div>
+          <div><dt id="ship-label">Versand DHL</dt><dd id="sum-ship"></dd></div>
         </dl>
         <div class="co-total"><span>Gesamt</span><strong id="sum-total"></strong></div>
         <p class="co-muted co-small">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
@@ -128,12 +144,15 @@
     <a href="impressum.html">Impressum</a>
     <a href="agb.html">AGB</a>
     <a href="datenschutz.html">Datenschutz</a>
+    <a href="service.html">Hilfe &amp; Reklamation</a>
+    <a href="widerruf.html">Vertrag widerrufen</a>
   </footer>
 
   <script src="assets/js/csv.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/products.js"></script>
-  <script src="assets/js/checkout.js"></script>
+  <script src="assets/js/checkout.js?v=20261228a"></script>
+  <script src="assets/js/paypal.js?v=20261228b"></script>
   <script src="assets/js/cart.js"></script>
   <script src="assets/js/nav.js"></script>
 </body>
