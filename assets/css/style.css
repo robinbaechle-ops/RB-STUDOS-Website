@@ -1368,3 +1368,9 @@ main.page .price {
   .theme-toggle { right: 54px; top: 50px; }
   .theme-chooser { left: 16px; right: 16px; bottom: 16px; width: auto; }
 }
+
+/* PayPal live: Platzhalter aus, echte Buttons an */
+.pp-on { display: none; }
+.paypal-live .pp-on { display: block; }
+.paypal-live .pp-off { display: none; }
+#paypal-express, #paypal-form { min-height: 50px; }
