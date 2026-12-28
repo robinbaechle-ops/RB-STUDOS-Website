@@ -1,4 +1,4 @@
-// Cloudflare Worker mit zwei Funktionen, beide halten ihre Secrets nur
+// Cloudflare Worker mit mehreren Funktionen, alle halten ihre Secrets nur
 // hier serverseitig, nie im Browser-Code:
 //
 // 1. "/" (Standard): KI-Bildvorschau — nimmt Bild(er) + Prompt entgegen,
@@ -6,6 +6,10 @@
 // 2. "/print-request": 3D-Druck-Preisanfrage — nimmt Kontaktdaten + eine
 //    hochgeladene 3D-Datei entgegen und leitet sie per E-Mail (Resend) an
 //    robinbaechle@googlemail.com weiter.
+// 3. "/claim": Reklamation mit Fotos per E-Mail, Bestätigung an den Kunden.
+// 4. "/withdraw": Widerruf per E-Mail, Eingangsbestätigung mit Datum und
+//    Uhrzeit an den Kunden (§ 356a BGB).
+// 5. "/track": DHL-Sendungsstatus (Secret DHL_API_KEY).
 
 const ALLOWED_ORIGIN = "https://studio-rb.net";
 const NOTIFY_EMAIL = "robinbaechle@googlemail.com";
@@ -168,6 +172,155 @@ async function handlePrintRequest(request, env) {
   return jsonResponse({ success: true });
 }
 
+/* ---------- Reklamation, Widerruf, Sendungsverfolgung ---------- */
+
+const ORDER_EMAIL = "bestellung@studio-rb.net";
+const SERVICE_FROM = "Studio RB <anfrage@studio-rb.net>";
+const DHL_TRACK_URL = "https://api-eu.dhl.com/track/shipments";
+const MAX_CLAIM_PHOTOS = 3;
+const MAX_CLAIM_PHOTO_LENGTH = 3_000_000; // Base64-Zeichen je Foto
+
+// Liest den JSON-Text einer Anfrage der eigenen Website, sonst null.
+async function readServiceRequest(request) {
+  if (request.method !== "POST" || request.headers.get("Origin") !== ALLOWED_ORIGIN) return null;
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+// Einzeiliger Pflichttext. Links sind verboten: diese Felder landen in der
+// Bestätigungsmail, die sonst für Spam an Dritte missbraucht werden könnte.
+function lineField(value, max) {
+  if (typeof value !== "string") return null;
+  const v = value.replace(/\s+/g, " ").trim();
+  return v && v.length <= max && !/:\/\/|www\./i.test(v) ? v : null;
+}
+
+async function sendMail(env, mail) {
+  try {
+    const res = await fetch(RESEND_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.RESEND_API_KEY}` },
+      body: JSON.stringify({ from: SERVICE_FROM, ...mail }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+const SIGNATURE = "Studio RB, Robin Bächle\nSchwarzlandstraße 9, 79761 Waldshut-Tiengen\nbestellung@studio-rb.net";
+
+async function handleClaim(request, env) {
+  const body = await readServiceRequest(request);
+  if (!body) return jsonResponse({ error: "Ungültige Anfrage." }, 400);
+
+  const name = lineField(body.name, 100);
+  const email = lineField(body.email, 200);
+  const order = lineField(body.order, 200);
+  const reason = lineField(body.reason, 100);
+  const wish = lineField(body.wish, 100);
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  const photos = Array.isArray(body.photos) ? body.photos : [];
+  if (!name || !email || !EMAIL_PATTERN.test(email) || !order || !reason || !wish || !message || message.length > 3000) {
+    return jsonResponse({ error: "Angaben fehlen oder sind ungültig." }, 400);
+  }
+  if (photos.length > MAX_CLAIM_PHOTOS || photos.some((p) => typeof p !== "string" || !p || p.length > MAX_CLAIM_PHOTO_LENGTH)) {
+    return jsonResponse({ error: "Zu viele oder zu große Fotos." }, 400);
+  }
+
+  const sent = await sendMail(env, {
+    to: [ORDER_EMAIL],
+    reply_to: email,
+    subject: `Reklamation: ${order} (${name})`,
+    text: `Neue Reklamation über die Website\n\nName: ${name}\nE-Mail: ${email}\nBestellung: ${order}\nGrund: ${reason}\nWunsch: ${wish}\nFotos: ${photos.length}\n\n${message}`,
+    ...(photos.length ? { attachments: photos.map((content, i) => ({ filename: `reklamation-${i + 1}.jpg`, content })) } : {}),
+  });
+  if (!sent) return jsonResponse({ error: "E-Mail-Versand ist fehlgeschlagen." }, 502);
+
+  const confirmed = await sendMail(env, {
+    to: [email],
+    reply_to: ORDER_EMAIL,
+    subject: "Deine Reklamation ist bei uns angekommen",
+    text: `Hallo ${name},\n\ndeine Reklamation ist bei uns angekommen.\n\nBestellung: ${order}\nGrund: ${reason}\n\nWir prüfen den Fall und melden uns mit einer Lösung. Bitte schick noch nichts zurück und heb das Stück und die Verpackung auf. Fehlende Fotos kannst du einfach als Antwort auf diese Mail schicken.\n\n${SIGNATURE}`,
+  });
+  return jsonResponse({ success: true, confirmed });
+}
+
+async function handleWithdraw(request, env) {
+  const body = await readServiceRequest(request);
+  if (!body) return jsonResponse({ error: "Ungültige Anfrage." }, 400);
+
+  const name = lineField(body.name, 100);
+  const email = lineField(body.email, 200);
+  const order = lineField(body.order, 300);
+  if (!name || !email || !EMAIL_PATTERN.test(email) || !order) {
+    return jsonResponse({ error: "Angaben fehlen oder sind ungültig." }, 400);
+  }
+
+  const now = new Date();
+  const when = now.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "long", timeStyle: "medium" });
+  const declaration = `Hiermit widerrufe ich den Vertrag über: ${order}\nName: ${name}\nE-Mail: ${email}\nEingegangen am: ${when} Uhr`;
+
+  const sent = await sendMail(env, {
+    to: [ORDER_EMAIL],
+    reply_to: email,
+    subject: `Widerruf: ${order} (${name})`,
+    text: `Neuer Widerruf über die Website\n\n${declaration}\n\nBitte prüfen, ob der Artikel personalisiert ist. Bei wirksamem Widerruf innerhalb von 14 Tagen erstatten.`,
+  });
+  if (!sent) return jsonResponse({ error: "E-Mail-Versand ist fehlgeschlagen." }, 502);
+
+  // Nur den Eingang bestätigen, nicht die Wirksamkeit des Widerrufs.
+  const confirmed = await sendMail(env, {
+    to: [email],
+    reply_to: ORDER_EMAIL,
+    subject: "Eingangsbestätigung zu deinem Widerruf",
+    text: `Hallo ${name},\n\nwir haben deine Widerrufserklärung erhalten:\n\n${declaration}\n\nDiese Mail bestätigt nur den Eingang. Wir prüfen den Widerruf und melden uns mit den nächsten Schritten.\n\n${SIGNATURE}`,
+  });
+  return jsonResponse({ success: true, confirmed, receivedAt: now.toISOString() });
+}
+
+async function handleTrack(request, env) {
+  const body = await readServiceRequest(request);
+  const number = body && typeof body.trackingNumber === "string" ? body.trackingNumber : "";
+  if (!/^[A-Z0-9]{8,39}$/.test(number)) return jsonResponse({ error: "Ungültige Sendungsnummer." }, 400);
+  if (!env.DHL_API_KEY) return jsonResponse({ error: "Sendungsverfolgung ist nicht eingerichtet." }, 503);
+
+  let res;
+  try {
+    res = await fetch(`${DHL_TRACK_URL}?trackingNumber=${number}&language=de`, {
+      headers: { "DHL-API-Key": env.DHL_API_KEY, Accept: "application/json" },
+      // 10 Minuten zwischenspeichern: schont das Tageslimit von DHL.
+      cf: { cacheTtlByStatus: { "200-299": 600 }, cacheEverything: true },
+    });
+  } catch {
+    return jsonResponse({ error: "DHL ist nicht erreichbar." }, 502);
+  }
+  if (res.status === 404) return jsonResponse({ success: true, found: false });
+  if (!res.ok) return jsonResponse({ error: "DHL ist nicht erreichbar." }, 502);
+
+  const data = await res.json().catch(() => null);
+  const shipment = data?.shipments?.[0];
+  if (!shipment) return jsonResponse({ success: true, found: false });
+
+  // Nur Status und Verlauf weitergeben, keine Empfängerdaten.
+  const text = (e) => e?.description || e?.status || "";
+  return jsonResponse({
+    success: true,
+    found: true,
+    statusCode: shipment.status?.statusCode || "unknown",
+    description: text(shipment.status),
+    events: (shipment.events || []).slice(0, 10).map((e) => ({
+      timestamp: e.timestamp,
+      description: text(e),
+      location: e.location?.address?.addressLocality || "",
+    })),
+  });
+}
+
 // 3. "/paypal/order" und "/paypal/capture": Server-Teil für Apple Pay über
 //    PayPal. Legt die Bestellung bei PayPal an bzw. zieht sie ein. Braucht
 //    das Secret PAYPAL_CLIENT_SECRET (in Cloudflare, nie im Code).
@@ -233,6 +386,9 @@ export default {
     if (url.pathname === "/print-request") {
       return handlePrintRequest(request, env);
     }
+    if (url.pathname === "/claim") return handleClaim(request, env);
+    if (url.pathname === "/withdraw") return handleWithdraw(request, env);
+    if (url.pathname === "/track") return handleTrack(request, env);
     return handleAiGenerate(request, env);
   },
 };

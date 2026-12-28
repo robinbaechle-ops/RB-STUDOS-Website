@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/logo/rb-studio-favicon.svg">
+  <title>Hilfe &amp; Reklamation — Studio RB</title>
+  <script src="assets/js/theme.js?v=20261220b"></script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261228d">
+</head>
+<body>
+  <header class="site-header">
+    <button class="menu-toggle" id="menu-toggle" aria-label="Menü öffnen" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="site-nav nav-left">
+      <a href="index.html">Start</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Kontakt</a>
+    </nav>
+    <div class="brand-block">
+      <a class="brand" href="index.html">
+        <img class="brand-logo" src="assets/logo/rb-studio-logo.svg" alt="Studio RB">
+      </a>
+    </div>
+    <nav class="site-nav nav-right">
+      <a href="laser.html">Laser</a>
+      <a href="3d-druck.html">3D Druck</a>
+      <a href="impressum.html">Impressum</a>
+    </nav>
+    <nav class="mobile-nav" id="mobile-nav" hidden>
+      <a href="index.html">Start</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Kontakt</a>
+      <a href="service.html" aria-current="page">Hilfe &amp; Reklamation</a>
+      <a href="laser.html">Laser</a>
+      <a href="3d-druck.html">3D Druck</a>
+      <a href="impressum.html">Impressum</a>
+    </nav>
+    <a class="cart-link" href="checkout.html" aria-label="Warenkorb">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.6 10.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8z"/><path d="M8 9l4-6 4 6"/><path d="M9.5 13v4M14.5 13v4"/></svg>
+      <span class="cart-badge" hidden>0</span>
+    </a>
+  </header>
+
+  <main class="page">
+    <h1>Hilfe zur Bestellung</h1>
+    <p>Vom Kauf bis nach der Lieferung: Sendung verfolgen, etwas reklamieren oder nachlesen, wie es weitergeht.</p>
+
+    <nav class="svc-tiles" aria-label="Themen">
+      <a href="#sendung"><strong>Sendung verfolgen</strong><span>Wo ist mein Paket?</span></a>
+      <a href="#reklamation"><strong>Reklamieren</strong><span>Beschädigt, falsch oder fehlerhaft</span></a>
+      <a href="widerruf.html"><strong>Vertrag widerrufen</strong><span>Widerrufsrecht und Formular</span></a>
+    </nav>
+
+    <h2 id="ablauf">So läuft deine Bestellung ab</h2>
+    <ol class="svc-steps">
+      <li><strong>Bestellt und bezahlt.</strong> Wir prüfen Text, Motiv und Fotos. Ist etwas unklar, melden wir uns vor der Fertigung.</li>
+      <li><strong>In Fertigung.</strong> Wir lasern oder drucken dein Stück, in der Regel innerhalb von 3–5 Werktagen.</li>
+      <li><strong>Unterwegs oder abholbereit.</strong> Du bekommst die Sendungsnummer oder einen Abholtermin per E-Mail.</li>
+      <li><strong>Angekommen.</strong> Schau dir das Stück bitte gleich an. Stimmt etwas nicht, melde es hier auf der Seite.</li>
+    </ol>
+    <p><strong>Tippfehler entdeckt oder etwas ändern?</strong> Schreib uns so schnell wie möglich an <a href="mailto:bestellung@studio-rb.net">bestellung@studio-rb.net</a>. Solange wir noch nicht mit der Fertigung begonnen haben, finden wir meist eine Lösung.</p>
+
+    <h2 id="sendung">Sendung verfolgen</h2>
+    <p>Die DHL-Sendungsnummer steht in deiner Versandmail.</p>
+    <form class="svc-track" id="track-form" novalidate>
+      <div class="field">
+        <label for="track-number">Sendungsnummer</label>
+        <input type="text" id="track-number" name="trackingNumber" autocomplete="off" autocapitalize="characters" maxlength="50" required>
+      </div>
+      <button class="btn primary" type="submit" id="track-submit">Status anzeigen</button>
+    </form>
+    <p class="form-status" id="track-status" role="status" hidden></p>
+    <section class="svc-track-result" id="track-result" aria-live="polite" hidden></section>
+
+    <h2 id="reklamation">Reklamation melden</h2>
+    <p>Etwas ist beschädigt, fehlerhaft oder nicht angekommen? Beschreib es kurz und häng am besten Fotos an. Wir melden uns per E-Mail bei dir.</p>
+    <form class="contact-form" id="claim-form" novalidate>
+      <div class="form-row">
+        <div class="field">
+          <label for="claim-name">Name</label>
+          <input type="text" id="claim-name" name="name" autocomplete="name" maxlength="100" required>
+        </div>
+        <div class="field">
+          <label for="claim-email">E-Mail</label>
+          <input type="email" id="claim-email" name="email" autocomplete="email" maxlength="200" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="claim-order">Bestellung</label>
+        <input type="text" id="claim-order" name="order" maxlength="200" required aria-describedby="claim-order-hint">
+        <span class="hint" id="claim-order-hint">Bestellnummer oder PayPal-Transaktion. Nicht zur Hand? Dann Artikel und Bestelldatum.</span>
+      </div>
+      <div class="field">
+        <label for="claim-reason">Was ist passiert?</label>
+        <select id="claim-reason" name="reason" required>
+          <option value="">Bitte wählen</option>
+          <option>Beschädigt angekommen</option>
+          <option>Fehler bei Text, Gravur oder Druck</option>
+          <option>Falscher Artikel oder falsche Menge</option>
+          <option>Sendung nicht angekommen</option>
+          <option>Mangel erst später aufgetreten</option>
+          <option>Etwas anderes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="claim-wish">Was wünschst du dir?</label>
+        <select id="claim-wish" name="wish">
+          <option>Bitte beraten</option>
+          <option>Neues, fehlerfreies Stück</option>
+          <option>Reparatur</option>
+          <option>Preisnachlass oder Geld zurück</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="claim-message">Beschreibung</label>
+        <textarea id="claim-message" name="message" rows="5" maxlength="3000" required></textarea>
+      </div>
+      <div class="field">
+        <label for="claim-photos">Fotos (optional)</label>
+        <input type="file" id="claim-photos" name="photos" accept="image/*" multiple aria-describedby="claim-photos-hint">
+        <span class="hint" id="claim-photos-hint">Bis zu 3 Bilder, am besten vom Fehler und bei Transportschäden auch von der Verpackung.</span>
+      </div>
+      <p class="svc-note">Wir nutzen deine Angaben nur, um die Reklamation zu bearbeiten. Mehr in der <a href="datenschutz.html">Datenschutzerklärung</a>.</p>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="claim-submit">Reklamation senden</button>
+      </div>
+      <p class="form-status" id="claim-status" role="status" hidden></p>
+    </form>
+
+    <h3>So geht es danach weiter</h3>
+    <p>Wir prüfen den Fall und klären mit dir die Lösung. Liegt ein Mangel vor, reparieren wir das Stück oder fertigen es neu, ganz wie du möchtest. Die Kosten dafür, auch für den Versand, tragen wir. Bitte schick nichts zurück, bevor wir uns gemeldet haben. Heb das Stück und bei Transportschäden auch die Verpackung auf.</p>
+    <p>Natürliche Unterschiede in Maserung und Farbe des Holzes sind kein Mangel.</p>
+
+    <h3 id="gewaehrleistung">Deine gesetzlichen Rechte</h3>
+    <p>Für alle Artikel gilt das gesetzliche Mängelhaftungsrecht (Gewährleistung) von zwei Jahren ab Lieferung, auch für personalisierte Stücke. Es gilt unabhängig davon, ob du dieses Formular nutzt. Du kannst dich genauso per E-Mail oder Post melden.</p>
+    <a href="assets/legal/eu-gewaehrleistung-de.jpg" target="_blank" rel="noopener"><img class="svc-label" src="assets/legal/eu-gewaehrleistung-de.jpg" width="880" height="1199" loading="lazy" alt="EU-Hinweis zur gesetzlichen Gewährleistung: mindestens zwei Jahre, bei Mängeln kostenlose Nachbesserung oder Ersatzlieferung, in bestimmten Fällen Preisminderung oder Erstattung."></a>
+
+    <h2 id="versand">Versand, Abholung und Zahlung</h2>
+    <dl class="svc-facts">
+      <div><dt>Versand</dt><dd>DHL, 4,49 €. Ab 50 € Warenwert kostenlos.</dd></div>
+      <div><dt>Abholung</dt><dd>Kostenlos in 79761 Waldshut-Tiengen. Den Termin stimmen wir per E-Mail ab.</dd></div>
+      <div><dt>Fertigung</dt><dd>In der Regel 3–5 Werktage, danach kommt die Versandzeit von DHL dazu.</dd></div>
+      <div><dt>Zahlung</dt><dd>In der Kasse, zum Beispiel mit PayPal. Alle Preise sind Endpreise, nach § 19 UStG ohne Umsatzsteuer.</dd></div>
+      <div><dt>Erstattung</dt><dd>Auf demselben Weg, auf dem du bezahlt hast.</dd></div>
+    </dl>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; <span id="copyright-year"></span> Studio RB. Alle Rechte vorbehalten.</p>
+    <p class="footer-note">Preise ohne Versand</p>
+    <a href="impressum.html">Impressum</a>
+    <a href="agb.html">AGB</a>
+    <a href="datenschutz.html">Datenschutz</a>
+    <a href="service.html" aria-current="page">Hilfe &amp; Reklamation</a>
+    <a href="widerruf.html">Vertrag widerrufen</a>
+  </footer>
+
+  <script src="assets/js/service.js?v=20261228b"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/nav.js"></script>
+</body>
+</html>
