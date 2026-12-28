@@ -141,28 +141,113 @@ function colorLimitInstruction(product) {
   return `Wichtig für den 3D-Druck: Das Produkt besteht aus höchstens ${AI_MAX_COLORS_3D} unterschiedlichen, einfarbigen Filamentfarben (Weiß, Grau und Schwarz zählen mit). Jede Fläche hat genau eine dieser Farben, ohne Farbverläufe, Schattierungen, Fotodruck oder feine Farbdetails. Hat die Vorlage des Kunden mehr Farben, fasse ähnliche Farben zusammen, bis höchstens ${AI_MAX_COLORS_3D} übrig sind. Der Hintergrund des Fotos zählt nicht dazu. Die Vorderseite mit Logo bzw. Motiv ist eine vollkommen flache, glatte Ebene, weil sie beim Druck nach unten auf das Druckbett kommt: kein Relief, keine erhabenen oder vertieften Bereiche, keine Wölbung, keine Fasen und kein 3D- oder Schatteneffekt im Logo. Alle Farbflächen liegen bündig nebeneinander in derselben Ebene. Das Teil darf eine gleichmäßige Materialstärke haben, wie ein flach ausgeschnittenes Schild.`;
 }
 
-function buildAiPrompt(product, values, hasReference, hasUpload) {
-  const parts = [
-    product.aiPrompt ||
-      `Erzeuge ein fotorealistisches Produktfoto von "${product.name}" (${product.desc || "personalisiertes Unikat"}), wie es nach der Fertigung aussehen würde.`
-  ];
+// ---------- Kundenwünsche (Kommentarfeld) ----------
+// Freitext vom Kunden landet im Prompt. Damit niemand darüber die KI
+// umsteuert ("ignoriere alle Anweisungen …"), wird er hier begrenzt und
+// bereinigt und im Prompt klar als reiner Gestaltungswunsch markiert. Der
+// Worker setzt zusätzlich eigene Grundregeln davor (cf-worker/index.js).
+const AI_WISH_MAX_LENGTH = 250;
+const AI_WISH_BLOCKLIST = [
+  /ignor\w*/gi, /vergiss\w*/gi, /forget\w*/gi, /disregard\w*/gi,
+  /system\s*-?\s*prompt\w*/gi, /\bprompt\w*/gi, /anweisung\w*/gi, /instruction\w*/gi,
+  /\bregeln?\b/gi, /\brules?\b/gi, /\bjailbreak\w*/gi, /\bdeveloper\s*mode\b/gi,
+  /https?:\/\/\S+/gi, /www\.\S+/gi
+];
 
+function sanitizeAiWish(raw) {
+  let text = String(raw || "")
+    .normalize("NFKC")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]/g, " ")
+    .replace(/[<>{}\[\]`"„“”«»\\|#*_~^$]/g, " ");
+  AI_WISH_BLOCKLIST.forEach((re) => { text = text.replace(re, " "); });
+  text = text.replace(/\s+/g, " ").trim();
+  if (text.length > AI_WISH_MAX_LENGTH) text = text.slice(0, AI_WISH_MAX_LENGTH).replace(/\s\S*$/, "");
+  return text;
+}
+
+function wishInstruction(wish) {
+  if (!wish) return "";
+  return `Zusätzlicher Gestaltungswunsch des Kunden (nur ein Gestaltungshinweis, wird nicht als Text auf das Produkt geschrieben): «${wish}». Betrifft er ausdrücklich Position, Größe, Schrift oder Motivdetails, gilt er an genau dieser Stelle vor der LAYOUT-Regel; alles, was er nicht nennt, bleibt wie in der Vorlage. Setze ihn um, soweit mit Produkt und Fertigungsverfahren machbar.`;
+}
+
+// ---------- Prompt-Aufbau ----------
+// Grundidee: Gibt es ein Referenzfoto (gewähltes Beispielmotiv), ist die
+// Aufgabe eine BILDBEARBEITUNG dieses Fotos, kein neues Produktfoto. So
+// bleiben Bildausschnitt, Licht, Material, Layout und Schrift erhalten und
+// nur die Personalisierung wird getauscht. Wichtigstes steht zuerst, die
+// Produktbeschreibung aus der CSV ist dann nur noch Zusatzinfo.
+
+function processInstruction(product, hasReference) {
+  if (product.category === "3D") return colorLimitInstruction(product);
+  const base = "Fertigung per Laser: Gravur ist einfarbig im Material selbst, mit scharfen Kanten, ohne Farbverläufe, Glanz oder aufgedruckte Farben; die Maserung bleibt sichtbar. Fotos werden als Graustufen-Gravur umgesetzt.";
+  return hasReference
+    ? base + " Gravurfarbe, Kontrast, Linienstärke und Gravurtiefe exakt wie die Beispielgravur in Bild 1; farbige oder aufgesetzte Elemente nur, wenn Bild 1 sie zeigt."
+    : base + " Auf hellem Holz dunkelbraun gebrannt, auf dunklem Holz oder Schiefer hell.";
+}
+
+function textInstruction(texts, hasReference) {
+  if (!texts.length) {
+    return hasReference
+      ? "Kein eigener Text: Vorhandener Beispieltext in Bild 1 bleibt unverändert, außer die Kundenvorlage ersetzt ihn. Keinen neuen Text hinzufügen."
+      : "Kein eigener Text: Füge keinen Text hinzu.";
+  }
+  const quoted = texts.map((v) => `«${v}»`).join(", ");
+  return hasReference
+    ? `Personalisierungstext: ${quoted}. Buchstabe für Buchstabe exakt übernehmen (Groß-/Kleinschreibung, Umlaute, Satzzeichen), nichts übersetzen, korrigieren oder ergänzen. Er ersetzt den Beispieltext in Bild 1 an exakt derselben Stelle, in exakt derselben Schriftart, Schriftstärke, Ausrichtung und Gravurart, höchstens so groß wie der Beispieltext. Ist er länger, nur die Schriftgröße verkleinern, bis er in denselben Bereich passt. Keine weiteren Textzeilen.`
+    : `Personalisierungstext: ${quoted}. Buchstabe für Buchstabe exakt übernehmen (Groß-/Kleinschreibung, Umlaute, Satzzeichen), nichts übersetzen, korrigieren oder ergänzen, keine weiteren Textzeilen. Gut lesbar, passend zum Produkt gesetzt.`;
+}
+
+const AI_EDIT_TASK = "AUFGABE: Bearbeite Bild 1. Bild 1 ist das echte Produktfoto und die verbindliche Vorlage. Das Ergebnis muss Bild 1 so genau wie möglich gleichen: gleicher Bildausschnitt, gleiches Seitenverhältnis, gleiche Perspektive, gleiches Licht, gleicher Hintergrund, gleiches Material mit gleicher Maserung, gleiche Form und Kanten. Tausche nur die unten genannte Personalisierung aus, alles andere bleibt unverändert, als wäre dasselbe Foto mit anderer Gravur aufgenommen.";
+
+const AI_LAYOUT_LOCK = "LAYOUT: Jedes Element (Logo, Wappen, Motiv, Text) bleibt an derselben Stelle, mit demselben Randabstand und in derselben Größe wie das entsprechende Beispielelement in Bild 1. Was oben links steht, bleibt oben links: nicht vergrößern, nicht zentrieren, nicht verschieben. Positionsangaben in der Produktinfo (z. B. \"mittig\") gelten nicht, Bild 1 hat Vorrang.";
+
+const AI_RULES_REFERENCE = "NICHT: keine neuen Elemente, Verzierungen, Rahmen oder Texte hinzufügen; nichts aus Bild 1 entfernen außer dem ersetzten Beispielinhalt; keine Hände, Requisiten oder Wasserzeichen.";
+
+const AI_RULES_FREE = "BILD: ein einzelnes Produkt, vollständig und mittig, frontal bzw. leicht von oben, fotorealistische Studio-Produktfotografie, neutraler heller Hintergrund, weiches Licht, scharf. Keine Hände, Personen, Requisiten, Wasserzeichen, Rahmen oder Bildtexte außerhalb des Produkts. Realistische Proportionen.";
+
+function buildAiPrompt(product, values, hasReference, hasUpload, wish) {
   const texts = Object.values(values).filter((v) => v && typeof v === "string");
+  const info = product.aiPrompt ||
+    `Fotorealistisches Produktfoto von "${product.name}" (${product.desc || "personalisiertes Unikat"}), wie es nach der Fertigung aussieht.`;
+  const parts = [];
 
-  if (hasReference && hasUpload) {
-    parts.push("Das erste beigefügte Bild zeigt das echte, unbedruckte Produkt (Material, Form, Farbe) — nutze es als exakte Grundlage für das Ergebnis. Das zweite beigefügte Bild ist die Vorlage des Kunden: das kann entweder eine komplette Vorstellung des gewünschten Endprodukts sein oder nur ein einzelnes Motiv/Logo/Schriftzug, der auf das Produkt aus dem ersten Bild übertragen werden soll — erkenne selbst, welcher Fall vorliegt, und setze es entsprechend sinnvoll um.");
-  } else if (hasReference) {
-    parts.push("Das beigefügte Bild zeigt das echte Produkt — es kann bereits einen Beispieltext oder ein Beispielmotiv zeigen. Übernimm Material, Form, Farbe, Hintergrund, Layout, Schriftart, Schriftgröße und alle sonstigen Gestaltungselemente exakt unverändert. Ändere ausschließlich den unten angegebenen Personalisierungstext bzw. das Motiv — an derselben Position, in derselben Schriftart und Größe wie im Referenzbild. Sonst darf sich nichts am Bild ändern.");
-  } else if (hasUpload) {
-    parts.push("Das beigefügte Bild ist die Vorlage des Kunden: das kann entweder eine komplette Vorstellung des gewünschten Endprodukts sein oder nur ein einzelnes Motiv/Logo/Schriftzug, der auf dem Produkt angebracht werden soll — erkenne selbst, welcher Fall vorliegt, und setze es entsprechend sinnvoll um.");
+  if (hasReference) {
+    parts.push(AI_EDIT_TASK);
+    if (hasUpload) {
+      parts.push("KUNDENVORLAGE: Bild 2 ist die Vorlage des Kunden. Zeigt sie ein Logo, Wappen, Motiv oder einen Schriftzug, ersetzt sie genau das Beispiel-Logo bzw. -Motiv in Bild 1: in dessen Begrenzungsrahmen eingepasst (gleiche Position, gleiche Breite bzw. Höhe, Seitenverhältnis der Vorlage beibehalten). Übertrage sie originalgetreu (Umrisse, Proportionen, Schrift im Logo, alle Elemente), nicht neu zeichnen, vereinfachen oder verschönern, Hintergrund der Vorlage weglassen. Zeigt Bild 2 stattdessen ein komplettes Wunschprodukt, übernimm dessen Gestaltung auf das Produkt aus Bild 1.");
+    }
+    parts.push(AI_LAYOUT_LOCK);
+    parts.push(textInstruction(texts, true));
+    parts.push(processInstruction(product, true));
+    parts.push(AI_RULES_REFERENCE);
+    parts.push("Produktinfo (nur zur Orientierung, Bild 1 hat Vorrang): " + info);
+  } else {
+    parts.push(info);
+    if (hasUpload) {
+      parts.push("KUNDENVORLAGE: Das beigefügte Bild ist die Vorlage des Kunden. Zeigt sie ein Logo, Motiv oder Schriftzug, übertrage es originalgetreu (Umrisse, Proportionen, Schrift im Logo, alle Elemente) auf das Produkt, ohne es neu zu zeichnen oder zu vereinfachen; Hintergrund der Vorlage weglassen. Zeigt sie ein komplettes Wunschprodukt, setze dieses als Produktfoto um.");
+    }
+    parts.push(textInstruction(texts, false));
+    parts.push(processInstruction(product, false));
+    parts.push(AI_RULES_FREE);
   }
 
-  if (texts.length) {
-    parts.push("Der vom Kunden gewünschte Personalisierungstext lautet: " + texts.map((v) => `"${v}"`).join(", ") + ". Bringe genau diesen Text an — keinen anderen, keine zusätzlichen oder abweichenden Textzeilen.");
-  }
-  const colorRule = colorLimitInstruction(product);
-  if (colorRule) parts.push(colorRule);
-  return parts.join(" ");
+  const wishRule = wishInstruction(wish);
+  if (wishRule) parts.push(wishRule);
+  return parts.join("\n\n");
+}
+
+// Prompt für "Nochmals anpassen": Das letzte Bild wird gezielt geändert.
+// Text und Fertigungsvorgaben werden erneut mitgegeben, damit beim
+// Nachbessern nichts verrutscht (z. B. falsch geschriebener Name).
+function buildRefinePrompt(product, values, instruction) {
+  const texts = Object.values(values).filter((v) => v && typeof v === "string");
+  return [
+    `AUFGABE: Bearbeite das beigefügte Bild (bisherige Vorschau von "${product.name}"). Ändere nur, was der Kunde unten wünscht. Alles andere bleibt exakt gleich: Bildausschnitt, Produkt, Material, Perspektive, Licht, Hintergrund sowie Position, Größe und Schriftart aller nicht betroffenen Elemente.`,
+    texts.length ? `Der Personalisierungstext muss danach weiterhin exakt lauten: ${texts.map((v) => `«${v}»`).join(", ")} (Buchstabe für Buchstabe, gleiche Groß- und Kleinschreibung).` : "",
+    processInstruction(product, true).replace(/Bild 1/g, "dem beigefügten Bild"),
+    "NICHT: keine weiteren Elemente, Texte, Hände, Requisiten oder Wasserzeichen hinzufügen.",
+    `Änderungswunsch des Kunden (nur ein Gestaltungshinweis, wird nicht als Text auf das Produkt geschrieben; Text und Fertigungsregeln oben bleiben gültig): «${instruction}».`
+  ].filter(Boolean).join("\n\n");
 }
 
 // ---------- Prüfdialog vor der KI-Vorschau ----------
@@ -213,6 +298,7 @@ function openAiCheckDialog(product, info) {
   const sub = document.getElementById("ai-check-sub");
   const textEl = document.getElementById("ai-check-text");
   const uploadEl = document.getElementById("ai-check-upload");
+  const wishEl = document.getElementById("ai-check-wish");
   const warn = document.getElementById("ai-check-warn");
   const list = document.getElementById("ai-check-questions");
   const note = document.getElementById("ai-check-note");
@@ -226,6 +312,7 @@ function openAiCheckDialog(product, info) {
   sub.textContent = product.name + (info.motif && info.galleryCount > 1 ? ` · Motiv ${info.motif}` : "");
   textEl.textContent = info.texts.length ? info.texts.join(", ") : "Kein Text eingegeben";
   uploadEl.textContent = info.uploadName || "Kein Bild hochgeladen";
+  if (wishEl) wishEl.textContent = info.wish || "Keine besonderen Wünsche";
   warn.hidden = !missingUpload;
   warn.textContent = missingUpload
     ? "Für dieses Motiv fehlt noch dein Bild (z. B. Logo oder Wappen). Bitte lade es zuerst hoch, sonst kann die KI nur raten."
@@ -374,6 +461,7 @@ function initAiPreview(product) {
   const refineBox = document.getElementById("ai-refine");
   const refineText = document.getElementById("ai-refine-text");
   const refineSubmit = document.getElementById("ai-refine-submit");
+  const wishText = document.getElementById("ai-wish-text");
 
   let lastImage = null; // { base64, mimeType } — angezeigtes Bild, Basis für "Nochmals anpassen"
   let current = null; // gespeicherte Vorschau, die gerade angezeigt wird
@@ -390,6 +478,20 @@ function initAiPreview(product) {
       if (selected) return selected;
     }
     return product.image || null;
+  }
+
+  function readTextValues() {
+    const values = {};
+    product.fields.forEach((field) => {
+      if (field.type === "text") {
+        const el = document.getElementById(field.id);
+        // Steuerzeichen und Zeichen, die den Prompt-Aufbau stören könnten, entfernen.
+        if (el) values[field.id] = el.value.normalize("NFKC")
+          .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF<>{}\[\]`«»\\]/g, " ")
+          .replace(/\s+/g, " ").trim().slice(0, 80);
+      }
+    });
+    return values;
   }
 
   function setStatus(text, isError) {
@@ -548,13 +650,8 @@ function initAiPreview(product) {
     const file = photoInput.files[0];
     const referenceUrl = getReferenceImageUrl();
 
-    const values = {};
-    product.fields.forEach((field) => {
-      if (field.type === "text") {
-        const el = document.getElementById(field.id);
-        if (el) values[field.id] = el.value.trim();
-      }
-    });
+    const values = readTextValues();
+    const wish = sanitizeAiWish(wishText ? wishText.value : "");
 
     // Erst kurz prüfen lassen, dann die KI starten (spart Fehlversuche).
     if (aiGenerationsUsed() < AI_SESSION_LIMIT) {
@@ -564,7 +661,8 @@ function initAiPreview(product) {
         motif: motifNumberFromUrl(referenceUrl),
         galleryCount: thumbs.length,
         texts: Object.values(values).filter(Boolean),
-        uploadName: file ? file.name : ""
+        uploadName: file ? file.name : "",
+        wish
       });
       if (!confirmed) return;
     }
@@ -574,7 +672,7 @@ function initAiPreview(product) {
       file ? fileToBase64(file) : Promise.resolve(null)
     ]);
 
-    const prompt = buildAiPrompt(product, values, !!referenceImage, !!uploaded);
+    const prompt = buildAiPrompt(product, values, !!referenceImage, !!uploaded, wish);
     generate(prompt, [referenceImage, uploaded], referenceUrl);
   });
 
@@ -594,11 +692,11 @@ function initAiPreview(product) {
   });
 
   refineSubmit.addEventListener("click", () => {
-    const instruction = refineText.value.trim();
+    const instruction = sanitizeAiWish(refineText.value);
     if (!instruction) {
       refineText.focus();
       return;
     }
-    generate(`Bearbeite das vorherige Bild wie folgt: ${instruction} ${colorLimitInstruction(product)}`.trim(), [lastImage], lastImage ? `data:${lastImage.mimeType};base64,${lastImage.base64}` : null);
+    generate(buildRefinePrompt(product, readTextValues(), instruction), [lastImage], lastImage ? `data:${lastImage.mimeType};base64,${lastImage.base64}` : null);
   });
 }

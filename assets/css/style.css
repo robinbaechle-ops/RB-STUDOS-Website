@@ -961,6 +961,18 @@ main.page .price {
   border-color: var(--accent);
 }
 
+.ai-wish {
+  margin: 4px 0 16px;
+}
+
+.ai-wish textarea {
+  min-height: 70px;
+}
+
+.ai-check-summary div:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
 /* ---------- Prüfdialog vor der KI-Vorschau ---------- */
 .visually-hidden {
   position: absolute;
