@@ -25,7 +25,7 @@ function renderValues(product, item, list) {
         img.src = value;
         img.alt = field.label;
         li.appendChild(document.createElement("br"));
-        li.appendChild(img);
+        li.appendChild(makeZoomable(img));
       } else {
         li.appendChild(document.createTextNode("kein Foto hochgeladen"));
       }
@@ -51,7 +51,7 @@ function renderAiPreview(product, item) {
   save.download = `KI-Vorschau-${product.id}.jpg`;
   save.textContent = "Bild speichern";
   caption.append("Deine KI-Vorschau · ", save);
-  figure.append(img, caption);
+  figure.append(makeZoomable(img), caption);
   return figure;
 }
 

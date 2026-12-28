@@ -32,6 +32,7 @@ async function renderCatalog() {
       <a href="product.html?product=${product.id}">
         <img class="thumb" src="${product.thumb}" alt="${product.name}">
       </a>
+      ${product.image ? `<button type="button" class="zoom-btn" data-zoom-src="${product.thumb}" data-zoom-alt="${product.name}" aria-label="${product.name}: Bild vergrößern">${ZOOM_ICON}</button>` : ""}
       <div class="body">
         <h2>${product.name}</h2>
         <p class="price">${priceLabel}</p>
