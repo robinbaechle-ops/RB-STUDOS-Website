@@ -139,7 +139,7 @@ function paypalDone(form, capture, method = "PayPal") {
 const PAYPAL_SERVER = "https://ai.studio-rb.net/paypal";
 // Erst auf true, wenn der Worker mit PAYPAL_CLIENT_SECRET läuft und die
 // Domain bei PayPal registriert ist.
-const APPLE_PAY_READY = false;
+const APPLE_PAY_READY = true;
 
 async function paypalServer(path, body) {
   const res = await fetch(`${PAYPAL_SERVER}/${path}`, {
