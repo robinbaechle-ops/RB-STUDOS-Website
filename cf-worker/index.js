@@ -321,6 +321,58 @@ async function handleTrack(request, env) {
   });
 }
 
+// 3. "/paypal/order" und "/paypal/capture": Server-Teil für Apple Pay über
+//    PayPal. Legt die Bestellung bei PayPal an bzw. zieht sie ein. Braucht
+//    das Secret PAYPAL_CLIENT_SECRET (in Cloudflare, nie im Code).
+const PAYPAL_API = "https://api-m.paypal.com";
+const PAYPAL_CLIENT_ID = "BAAPtJKCodQR7ynQ2mOYayGBcVO1BwthyusuP8YuxKWzUXlecH0NflXMOPKqI9MAAcbJuL6EiuFuWwmgZA";
+
+async function paypalToken(env) {
+  const res = await fetch(`${PAYPAL_API}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${btoa(`${PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`)}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  if (!res.ok) throw new Error(`PayPal-Login fehlgeschlagen (${res.status})`);
+  return (await res.json()).access_token;
+}
+
+async function handlePayPal(request, env, path) {
+  if (request.method !== "POST") return jsonResponse({ error: "Methode nicht erlaubt." }, 405);
+  if (!env.PAYPAL_CLIENT_SECRET) return jsonResponse({ error: "PAYPAL_CLIENT_SECRET fehlt im Worker." }, 500);
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "Ungültige Anfrage." }, 400);
+  }
+  try {
+    const token = await paypalToken(env);
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    let res;
+    if (path === "/paypal/order") {
+      if (!Array.isArray(body.purchase_units) || body.purchase_units.length !== 1) {
+        return jsonResponse({ error: "Ungültige Bestellung." }, 400);
+      }
+      res = await fetch(`${PAYPAL_API}/v2/checkout/orders`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ intent: "CAPTURE", purchase_units: body.purchase_units }),
+      });
+    } else {
+      if (!/^[A-Z0-9]{5,40}$/.test(body.id || "")) return jsonResponse({ error: "Ungültige Bestell-ID." }, 400);
+      res = await fetch(`${PAYPAL_API}/v2/checkout/orders/${body.id}/capture`, { method: "POST", headers });
+    }
+    const data = await res.json();
+    return jsonResponse(data, res.ok ? 200 : 502);
+  } catch (err) {
+    return jsonResponse({ error: String(err.message || err) }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -328,6 +380,9 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.pathname === "/paypal/order" || url.pathname === "/paypal/capture") {
+      return handlePayPal(request, env, url.pathname);
+    }
     if (url.pathname === "/print-request") {
       return handlePrintRequest(request, env);
     }
