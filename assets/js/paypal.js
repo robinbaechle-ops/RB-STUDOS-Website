@@ -126,7 +126,10 @@ function paypalDone(form, capture, method = "PayPal") {
   hint.textContent = needsFiles
     ? "Wichtig: Bitte schick uns die Mail mit deinem Foto bzw. deiner KI-Vorschau als Anhang, damit wir mit der Fertigung starten können."
     : "Damit wir alle Angaben sicher haben, schick uns bitte noch kurz diese Mail. Sie ist schon fertig ausgefüllt.";
-  main.append(p2, hint);
+  const svc = document.createElement("p");
+  svc.className = "co-muted";
+  svc.innerHTML = 'Fragen, Sendungsverfolgung oder Reklamation: <a href="service.html">Kundenservice</a>.';
+  main.append(p2, hint, svc);
   window.scrollTo(0, 0);
 }
 
