@@ -209,7 +209,7 @@ async function sendMail(env, mail) {
     const res = await fetch(RESEND_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.RESEND_API_KEY}` },
-      body: JSON.stringify({ from: SERVICE_FROM, ...mail }),
+      body: JSON.stringify({ from: SERVICE_FROM, ...withHtml(mail) }),
     });
     return res.ok;
   } catch {
@@ -217,7 +217,22 @@ async function sendMail(env, mail) {
   }
 }
 
-const SIGNATURE = "Studio RB, Robin Bächle\nSchwarzlandstraße 9, 79761 Waldshut-Tiengen\nbestellung@studio-rb.net";
+const SIGNATURE = "Robin Bächle\nStudio RB · Lasergravur & 3D-Druck\nSchwarzlandstraße 9 · 79761 Waldshut-Tiengen\nstudio-rb.net · bestellung@studio-rb.net";
+
+// Dieselbe Signatur formatiert (Vorschau: claude.ai/artifact/3cmzjndUZwBipX2M5A92UM).
+const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#222222"><tr><td style="padding:0 16px 0 0;border-right:2px solid #E28558;vertical-align:top"><div style="width:52px;height:52px;border-radius:50%;background:#14130F;color:#F2EFE8;font:bold 20px/52px Georgia,serif;text-align:center;letter-spacing:1px">RB</div></td><td style="padding:0 0 0 16px;vertical-align:top;font-size:13px;line-height:1.55"><div style="font:bold 16px/1.3 Georgia,serif;color:#14130F">Robin Bächle</div><div style="color:#E28558;font-weight:bold">Studio RB · Lasergravur &amp; 3D-Druck</div><div style="color:#555555">Schwarzlandstraße 9 · 79761 Waldshut-Tiengen</div><div><a href="https://studio-rb.net" style="color:#222222;text-decoration:none">studio-rb.net</a> · <a href="mailto:bestellung@studio-rb.net" style="color:#222222;text-decoration:none">bestellung@studio-rb.net</a></div></td></tr></table>`;
+
+const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Text-Mail mit Signatur am Ende → zusätzlich HTML-Fassung mit formatierter Signatur.
+function withHtml(mail) {
+  if (mail.html || typeof mail.text !== "string" || !mail.text.endsWith(SIGNATURE)) return mail;
+  const body = escapeHtml(mail.text.slice(0, -SIGNATURE.length).trimEnd())
+    .replace(/https:\/\/studio-rb\.net\/[\w.-]*/g, (u) => `<a href="${u}" style="color:#E28558">${u}</a>`)
+    .replace(/\n/g, "<br>");
+  const html = `<div style="font:15px/1.6 Arial,Helvetica,sans-serif;color:#222222">${body}${SIGNATURE_HTML}</div>`;
+  return { ...mail, html };
+}
 
 async function handleClaim(request, env) {
   const body = await readServiceRequest(request);
