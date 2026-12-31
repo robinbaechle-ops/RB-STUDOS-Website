@@ -1405,11 +1405,6 @@ main.page .svc-tiles a {
 .svc-track { display: flex; gap: 12px; align-items: flex-end; max-width: 560px; }
 .svc-track .field { flex: 1; min-width: 0; margin: 0; }
 .svc-track .btn { flex: none; align-self: flex-end; height: 50px; }
-.svc-track-result { margin-top: 20px; padding: 20px; max-width: 560px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
-main.page .svc-track-result h3 { margin: 0 0 4px; font-size: 1.05rem; }
-.svc-events { list-style: none; margin: 16px 0; padding: 0; }
-.svc-events li { padding: 10px 0; border-top: 1px solid var(--border); font-size: .92rem; }
-.svc-events small { display: block; color: var(--text-muted); }
 main.page .svc-note { font-size: .85rem; }
 .svc-facts { margin: 0; }
 .svc-facts div { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); }

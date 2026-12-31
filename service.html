@@ -63,16 +63,15 @@
     <p><strong>Tippfehler entdeckt oder etwas ändern?</strong> Schreib uns so schnell wie möglich an <a href="mailto:bestellung@studio-rb.net">bestellung@studio-rb.net</a>. Solange wir noch nicht mit der Fertigung begonnen haben, finden wir meist eine Lösung.</p>
 
     <h2 id="sendung">Sendung verfolgen</h2>
-    <p>Die DHL-Sendungsnummer steht in deiner Versandmail.</p>
-    <form class="svc-track" id="track-form" novalidate>
+    <p>Die Sendungsnummer steht in deiner Versandmail. Den Status zeigt dir DHL auf seiner eigenen Seite, sie öffnet sich in einem neuen Tab.</p>
+    <form class="svc-track" id="track-form" action="https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html" method="get" target="_blank" rel="noopener noreferrer" novalidate>
       <div class="field">
         <label for="track-number">Sendungsnummer</label>
-        <input type="text" id="track-number" name="trackingNumber" autocomplete="off" autocapitalize="characters" maxlength="50" required>
+        <input type="text" id="track-number" name="piececode" autocomplete="off" autocapitalize="characters" maxlength="50" required>
       </div>
-      <button class="btn primary" type="submit" id="track-submit">Status anzeigen</button>
+      <button class="btn primary" type="submit" id="track-submit">Bei DHL verfolgen</button>
     </form>
     <p class="form-status" id="track-status" role="status" hidden></p>
-    <section class="svc-track-result" id="track-result" aria-live="polite" hidden></section>
 
     <h2 id="reklamation">Reklamation melden</h2>
     <p>Etwas ist beschädigt, fehlerhaft oder nicht angekommen? Beschreib es kurz und häng am besten Fotos an. Wir melden uns per E-Mail bei dir.</p>
@@ -157,7 +156,7 @@
     <a href="widerruf.html">Vertrag widerrufen</a>
   </footer>
 
-  <script src="assets/js/service.js?v=20261228b"></script>
+  <script src="assets/js/service.js?v=20261231a"></script>
   <script src="assets/js/cart.js"></script>
   <script src="assets/js/nav.js"></script>
 </body>

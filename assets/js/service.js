@@ -1,7 +1,7 @@
 // Hilfe-Seite und Widerruf: Sendungsverfolgung, Reklamation, Widerruf.
-// Alles läuft über den Cloudflare Worker (cf-worker/index.js). Ist er nicht
-// erreichbar oder noch nicht eingerichtet, gibt es immer einen Ausweg:
-// DHL-Seite bzw. fertig ausgefüllte E-Mail.
+// Reklamation und Widerruf laufen über den Cloudflare Worker
+// (cf-worker/index.js). Ist er nicht erreichbar, gibt es eine fertig
+// ausgefüllte E-Mail. Die Sendungsverfolgung führt direkt zu DHL.
 
 const SERVICE_API = "https://ai.studio-rb.net";
 const SERVICE_EMAIL = "bestellung@studio-rb.net";
@@ -33,95 +33,37 @@ function showStatus(el, text, link, isError) {
   }
 }
 
+function formatTime(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? "" : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+}
+
 function mailLink(subject, body) {
   return `mailto:${SERVICE_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /* ---------- Sendungsverfolgung ---------- */
 
-const dhlLink = (number) => `https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=${encodeURIComponent(number)}`;
-
-const TRACK_TITLES = {
-  "pre-transit": "Angekündigt",
-  transit: "Unterwegs",
-  delivered: "Zugestellt",
-  failure: "Zustellung nicht möglich",
-  unknown: "Noch kein Status",
-};
-
-function trackTime(iso) {
-  const d = new Date(iso);
-  return isNaN(d) ? "" : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-}
-
-function renderTracking(box, number, data) {
-  box.innerHTML = "";
-  const h = document.createElement("h3");
-  h.textContent = TRACK_TITLES[data.statusCode] || TRACK_TITLES.unknown;
-  const p = document.createElement("p");
-  p.textContent = data.description || "";
-  const list = document.createElement("ul");
-  list.className = "svc-events";
-  (data.events || []).forEach((ev) => {
-    const li = document.createElement("li");
-    li.textContent = ev.description;
-    const small = document.createElement("small");
-    small.textContent = [trackTime(ev.timestamp), ev.location].filter(Boolean).join(" · ");
-    li.append(small);
-    list.append(li);
-  });
-  const a = document.createElement("a");
-  a.href = dhlLink(number);
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.textContent = "Bei DHL öffnen";
-  box.append(h, p, list, a);
-  box.hidden = false;
-}
-
+// Das Formular schickt die Nummer direkt an die DHL-Seite (action in
+// service.html). Hier wird sie nur bereinigt und geprüft.
 function initTracking() {
   const form = document.getElementById("track-form");
   if (!form) return;
   const input = document.getElementById("track-number");
-  const btn = document.getElementById("track-submit");
   const status = document.getElementById("track-status");
-  const box = document.getElementById("track-result");
-
-  async function run() {
-    const number = input.value.replace(/[\s.-]/g, "").toUpperCase();
-    box.hidden = true;
-    if (!/^[A-Z0-9]{8,39}$/.test(number)) {
-      showStatus(status, "Bitte prüfe die Sendungsnummer. Sie hat mindestens 8 Zeichen, nur Ziffern und Buchstaben.", null, true);
-      return;
-    }
-    btn.disabled = true;
-    showStatus(status, "Status wird geladen …");
-    try {
-      const data = await servicePost("/track", { trackingNumber: number });
-      if (data.found) {
-        showStatus(status, "");
-        renderTracking(box, number, data);
-      } else {
-        showStatus(status, "DHL kennt diese Nummer noch nicht. Nach dem Versand kann das bis zum nächsten Werktag dauern.", { href: dhlLink(number), label: "Bei DHL nachsehen" });
-      }
-    } catch (err) {
-      showStatus(status, "Den Status können wir hier gerade nicht anzeigen.", { href: dhlLink(number), label: "Sendung bei DHL verfolgen" });
-    } finally {
-      btn.disabled = false;
-    }
-  }
 
   form.addEventListener("submit", (evt) => {
-    evt.preventDefault();
-    run();
+    input.value = input.value.replace(/[\s.-]/g, "").toUpperCase();
+    const ok = /^[A-Z0-9]{8,39}$/.test(input.value);
+    if (!ok) evt.preventDefault();
+    showStatus(status, ok ? "" : "Bitte prüfe die Sendungsnummer. Sie hat mindestens 8 Zeichen, nur Ziffern und Buchstaben.", null, !ok);
   });
 
-  // Link aus der Versandmail: service.html?sendung=NUMMER
+  // Link aus der Versandmail: service.html?sendung=NUMMER füllt das Feld aus.
   const preset = new URLSearchParams(location.search).get("sendung");
   if (preset) {
     input.value = preset.slice(0, 50);
     document.getElementById("sendung").scrollIntoView();
-    run();
   }
 }
 
@@ -243,7 +185,7 @@ function initWithdraw() {
       const data = await servicePost("/withdraw", v);
       step2.hidden = true;
       form.reset();
-      const when = trackTime(data.receivedAt);
+      const when = formatTime(data.receivedAt);
       showStatus(status, data.confirmed
         ? `Dein Widerruf ist am ${when} Uhr bei uns eingegangen. Die Eingangsbestätigung ist per E-Mail unterwegs.`
         : `Dein Widerruf ist am ${when} Uhr bei uns eingegangen. Die automatische Bestätigung an ${v.email} hat nicht geklappt. Wir bestätigen dir den Eingang von Hand.`);
