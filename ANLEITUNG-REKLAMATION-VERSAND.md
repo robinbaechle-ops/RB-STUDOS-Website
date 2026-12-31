@@ -1,6 +1,6 @@
 # Anleitung: Reklamation, Widerruf und Sendungsverfolgung einrichten
 
-Die Seiten `service.html` und `widerruf.html` funktionieren sofort. Bis der Worker aktualisiert ist, öffnen die Formulare eine fertige E-Mail, und die Sendungsverfolgung verlinkt zu DHL. Mit diesen Schritten läuft alles direkt auf der Website.
+Die Seiten `service.html` und `widerruf.html` funktionieren sofort. Ist der Worker nicht erreichbar, öffnen die Formulare eine fertige E-Mail. Die Sendungsverfolgung führt immer direkt zur DHL-Seite.
 
 **Wichtig:** Die automatische Eingangsbestätigung beim Widerruf ist gesetzlich vorgeschrieben (§ 356a BGB). Schritt 1 daher möglichst bald erledigen.
 
@@ -10,12 +10,9 @@ Die Seiten `service.html` und `widerruf.html` funktionieren sofort. Bis der Work
 2. Den ganzen Inhalt durch den aktuellen Inhalt von `cf-worker/index.js` ersetzen → **Deploy**.
 3. Unter **Settings → Variables and Secrets** prüfen, ob `RESEND_API_KEY` vorhanden ist. Falls nicht: siehe `ANLEITUNG-3D-DRUCK-ANFRAGE.md`, Schritte 1, 2 und 4.
 
-## Schritt 2: DHL-Schlüssel holen (kostenlos, 250 Abfragen pro Tag)
+## Schritt 2: DHL-Statusabfrage (zurückgestellt)
 
-1. Auf [developer.dhl.com](https://developer.dhl.com) registrieren.
-2. Eine App anlegen und die API **Shipment Tracking – Unified** auswählen.
-3. Nach der Freigabe den **API Key** kopieren.
-4. Im Worker unter **Settings → Variables and Secrets → Add**: Name `DHL_API_KEY`, Typ **Secret**, Wert = API Key. Den Schlüssel nirgendwo im Chat eintragen.
+DHL hat den API-Zugang im Dezember 2026 abgelehnt. Der Pfad `/track` im Worker bleibt ungenutzt liegen, ein `DHL_API_KEY` ist nicht nötig.
 
 ## Schritt 3: Testen
 
@@ -25,5 +22,5 @@ Die Seiten `service.html` und `widerruf.html` funktionieren sofort. Bis der Work
 
 ## Im Alltag
 
-In die Versandmail an Kunden diesen Link setzen, dann öffnet sich direkt der Status:
+In die Versandmail an Kunden diesen Link setzen, dann ist die Nummer auf der Hilfe-Seite schon eingetragen:
 `https://studio-rb.net/service.html?sendung=SENDUNGSNUMMER`
